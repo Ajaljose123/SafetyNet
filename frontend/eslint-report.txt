@@ -1,0 +1,38 @@
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\components\UserDetailsModal.jsx[24m[0m
+[0m  [2m24:53[22m  [31merror[39m  React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render  [2mreact-hooks/rules-of-hooks[22m[0m
+[0m  [2m25:45[22m  [31merror[39m  React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render  [2mreact-hooks/rules-of-hooks[22m[0m
+[0m  [2m26:45[22m  [31merror[39m  React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render  [2mreact-hooks/rules-of-hooks[22m[0m
+[0m  [2m27:45[22m  [31merror[39m  React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render  [2mreact-hooks/rules-of-hooks[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\context\AuthContext.jsx[24m[0m
+[0m  [2m55:18[22m  [31merror[39m  'error' is defined but never used                                                                                               [2mno-unused-vars[22m[0m
+[0m  [2m80:14[22m  [31merror[39m  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  [2mreact-refresh/only-export-components[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\pages\Alerts.jsx[24m[0m
+[0m    [2m1:31[22m  [31merror[39m    'useCallback' is defined but never used. Allowed unused vars must match /^[A-Z_]/u                              [2mno-unused-vars[22m[0m
+[0m   [2m94:8[22m   [33mwarning[39m  React Hook useEffect has a missing dependency: 'fetchAlerts'. Either include it or remove the dependency array  [2mreact-hooks/exhaustive-deps[22m[0m
+[0m  [2m137:11[22m  [31merror[39m    'handleCreateAlert' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u               [2mno-unused-vars[22m[0m
+[0m  [2m304:59[22m  [31merror[39m    'assignmentCountdown' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u             [2mno-unused-vars[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\pages\Dashboard.jsx[24m[0m
+[0m    [2m56:24[22m  [31merror[39m    'setTypeFilter' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                   [2mno-unused-vars[22m[0m
+[0m   [2m129:12[22m  [31merror[39m    'department' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                      [2mno-unused-vars[22m[0m
+[0m   [2m184:11[22m  [31merror[39m    'handleMapClick' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                  [2mno-unused-vars[22m[0m
+[0m   [2m207:8[22m   [33mwarning[39m  React Hook useEffect has a missing dependency: 'currentUser'. Either include it or remove the dependency array  [2mreact-hooks/exhaustive-deps[22m[0m
+[0m  [2m1007:35[22m  [31merror[39m    'isCalledAuthority' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u               [2mno-unused-vars[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\pages\IncidentWorkflow.jsx[24m[0m
+[0m  [2m134:12[22m  [31merror[39m  'selectedPlace' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u  [2mno-unused-vars[22m[0m
+[0m  [2m220:14[22m  [31merror[39m  'error' is defined but never used                                                              [2mno-unused-vars[22m[0m
+[0m  [2m833:18[22m  [31merror[39m  'error' is defined but never used                                                              [2mno-unused-vars[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\pages\ReportIncident.jsx[24m[0m
+[0m  [2m37:8[22m  [33mwarning[39m  React Hook useMemo has a missing dependency: 'INCIDENT_TYPE_TO_DEPARTMENT'. Either include it or remove the dependency array  [2mreact-hooks/exhaustive-deps[22m[0m
+[0m  [2m42:8[22m  [33mwarning[39m  React Hook useEffect has a missing dependency: 'getLocation'. Either include it or remove the dependency array                [2mreact-hooks/exhaustive-deps[22m[0m
+[0m[0m
+[0m[4mC:\Ajal\final prj\safetynet\frontend\src\pages\UsersManagement.jsx[24m[0m
+[0m  [2m41:11[22m  [31merror[39m  'verifyUser' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u  [2mno-unused-vars[22m[0m
+[0m[0m
+[0m[31m[1m✖ 21 problems (17 errors, 4 warnings)[22m[39m[0m
+[0m[31m[1m[22m[39m[0m

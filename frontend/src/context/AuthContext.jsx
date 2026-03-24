@@ -1,0 +1,118 @@
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import api from '../services/api';
+import { jwtDecode } from 'jwt-decode';
+
+const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+    const [user, setUser] = useState(() => {
+        const savedUser = localStorage.getItem('user');
+        return savedUser ? JSON.parse(savedUser) : null;
+    });
+
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const checkAuth = async () => {
+            const savedUser = localStorage.getItem('user');
+            if (savedUser) {
+                try {
+                    const res = await api.get('/auth/me');
+                    // Ensure we keep the existing token when updating from /me
+                    const token = JSON.parse(savedUser).token;
+                    setUser({ ...res.data, token });
+                } catch {
+                    localStorage.removeItem('user');
+                    setUser(null);
+                }
+            }
+            setLoading(false);
+        };
+        checkAuth();
+    }, []);
+
+    const logout = useCallback(async () => {
+        try {
+            // Call backend logout to invalidate session if needed
+            await api.post('/auth/logout');
+        } catch {
+            // Even if backend logout fails, continue with local cleanup
+            console.warn('Backend logout failed, proceeding with local cleanup');
+        } finally {
+            // Always clear local storage and user state
+            localStorage.removeItem('user');
+            setUser(null);
+        }
+    }, []);
+
+    // Automatic logout when session (JWT) expires
+    useEffect(() => {
+        let logoutTimer;
+        if (user && user.token) {
+            try {
+                const decodedToken = jwtDecode(user.token);
+                const currentTime = Date.now();
+                // token exp is in seconds
+                const expirationTime = decodedToken.exp * 1000;
+                
+                if (expirationTime <= currentTime) {
+                    // Token is already expired
+                    logout();
+                } else {
+                    // Set timeout for when token expires
+                    const remainingTime = expirationTime - currentTime;
+                    // setTimeout limit is 2147483647 ms (approx 24.8 days)
+                    const maxTimeout = 2147483647;
+                    logoutTimer = setTimeout(() => {
+                        logout();
+                    }, Math.min(remainingTime, maxTimeout));
+                }
+            } catch (error) {
+                console.error("Invalid token format", error);
+                logout();
+            }
+        }
+        
+        return () => {
+            if (logoutTimer) {
+                clearTimeout(logoutTimer);
+            }
+        };
+    }, [user, logout]);
+
+    const login = async (email, password) => {
+        const res = await api.post('/auth/login', { email, password });
+        if (res.data) {
+            localStorage.setItem('user', JSON.stringify(res.data));
+            setUser(res.data);
+        }
+        return res.data;
+    };
+
+    const registerUser = async (userData) => {
+        const res = await api.post('/auth/register', userData);
+        if (res.data) {
+            localStorage.setItem('user', JSON.stringify(res.data));
+            setUser(res.data);
+        }
+        return res.data;
+    };
+
+
+    const updateUser = (updatedData) => {
+        setUser(prevUser => {
+            const newUserObj = { ...prevUser, ...updatedData };
+            localStorage.setItem('user', JSON.stringify(newUserObj));
+            return newUserObj;
+        });
+    };
+
+    return (
+        <AuthContext.Provider value={{ user, loading, login, registerUser, logout, updateUser }}>
+            {!loading && children}
+        </AuthContext.Provider>
+    );
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useAuth = () => useContext(AuthContext);
