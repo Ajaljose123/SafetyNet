@@ -2,7 +2,44 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { toast } from 'react-toastify';
-import { MapPin, Upload, AlertCircle, Building2, Navigation } from 'lucide-react';
+import { MapPin, Upload, AlertCircle, Building2, Navigation, Search, Check, MousePointer2, Info } from 'lucide-react';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Fix Leaflet default marker icon issue
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+    iconRetinaUrl: markerIcon2x,
+    iconUrl: markerIcon,
+    shadowUrl: markerShadow,
+});
+
+// Map component to handle clicks and update position
+function LocationPicker({ onLocationSelect, position }) {
+    useMapEvents({
+        click(e) {
+            onLocationSelect(e.latlng.lat, e.latlng.lng);
+        },
+    });
+
+    return position ? <Marker position={position} /> : null;
+}
+
+// Component to center map when coordinates change
+function MapCenterer({ center }) {
+    const map = useMap();
+    useEffect(() => {
+        if (center && center[0] && center[1]) {
+            map.setView(center, 15);
+        }
+    }, [center, map]);
+    return null;
+}
 
 const ReportIncident = () => {
     const navigate = useNavigate();
@@ -17,6 +54,8 @@ const ReportIncident = () => {
     const [gettingLocation, setGettingLocation] = useState(false);
     const [detectedLocation, setDetectedLocation] = useState('');
     const [locationError, setLocationError] = useState('');
+    const [locationMode, setLocationMode] = useState('auto'); // 'auto' or 'manual'
+    const [mapCenter, setMapCenter] = useState([10.8505, 76.2711]); // Default Kerala center
 
     const incidentTypes = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food', 'Other'];
 
@@ -64,6 +103,7 @@ const ReportIncident = () => {
                     lat: lat,
                     lng: lng
                 });
+                setMapCenter([lat, lng]);
 
                 // Fetch location name from coordinates
                 try {
@@ -179,56 +219,144 @@ const ReportIncident = () => {
                     />
                 </div>
 
-                {/* Location Status - Auto-detected only */}
-                <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
-                    <div className="flex items-start">
-                        <MapPin className="h-5 w-5 text-blue-600 mr-3 mt-0.5 flex-shrink-0" />
-                        <div className="flex-1">
-                            <p className="text-sm font-semibold text-blue-900 mb-2">Current Location Required</p>
-                            {gettingLocation ? (
-                                <div className="flex items-center text-blue-700">
-                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>
-                                    <span>Detecting your location...</span>
-                                </div>
-                            ) : locationError ? (
-                                <div className="text-red-700 bg-red-50 p-3 rounded border border-red-200">
-                                    <p className="font-medium mb-1">Location Access Required</p>
-                                    <p className="text-sm">{locationError}</p>
-                                    <button
-                                        onClick={getLocation}
-                                        className="mt-2 text-sm bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                                    >
-                                        Try Again
-                                    </button>
-                                </div>
-                            ) : formData.lat && formData.lng ? (
-                                <div>
-                                    <div className="flex items-center text-green-700 mb-2">
-                                        <svg className="h-5 w-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                        </svg>
-                                        <span className="font-medium">Location detected successfully!</span>
+                {/* Location Selection Section */}
+                <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                    <div className="flex border-b border-gray-200">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setLocationMode('auto');
+                                getLocation();
+                            }}
+                            className={`flex-1 py-3 px-4 text-sm font-medium flex items-center justify-center transition-colors ${locationMode === 'auto'
+                                ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600'
+                                : 'text-gray-500 hover:bg-gray-50'
+                                }`}
+                        >
+                            <Navigation className="w-4 h-4 mr-2" />
+                            Current Location
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setLocationMode('manual')}
+                            className={`flex-1 py-3 px-4 text-sm font-medium flex items-center justify-center transition-colors ${locationMode === 'manual'
+                                ? 'bg-blue-50 text-blue-700 border-b-2 border-blue-600'
+                                : 'text-gray-500 hover:bg-gray-50'
+                                }`}
+                        >
+                            <MousePointer2 className="w-4 h-4 mr-2" />
+                            Select on Map
+                        </button>
+                    </div>
+
+                    <div className="p-4">
+                        {locationMode === 'auto' ? (
+                            <div className="space-y-4">
+                                {gettingLocation ? (
+                                    <div className="flex flex-col items-center justify-center py-6 text-blue-600">
+                                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-3"></div>
+                                        <span className="font-medium">Detecting your location...</span>
                                     </div>
-                                    <div className="text-xs text-blue-600 bg-white p-2 rounded border border-blue-100">
-                                        <p className="font-mono">Lat: {Number(formData.lat).toFixed(6)}, Lng: {Number(formData.lng).toFixed(6)}</p>
-                                        {detectedLocation && (
-                                            <p className="mt-1 text-blue-800">{detectedLocation}</p>
-                                        )}
+                                ) : locationError ? (
+                                    <div className="text-red-700 bg-red-50 p-4 rounded-lg border border-red-200">
+                                        <div className="flex items-center mb-2">
+                                            <AlertCircle className="w-5 h-5 mr-2" />
+                                            <p className="font-semibold text-sm">Location Access Required</p>
+                                        </div>
+                                        <p className="text-xs mb-3 text-red-600">{locationError}</p>
+                                        <button
+                                            type="button"
+                                            onClick={getLocation}
+                                            className="w-full bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-red-700 transition-colors shadow-sm"
+                                        >
+                                            Try Again
+                                        </button>
                                     </div>
-                                </div>
-                            ) : (
-                                <div className="text-orange-700">
-                                    <p>Waiting for location access...</p>
-                                    <button
-                                        type="button"
-                                        onClick={getLocation}
-                                        className="mt-2 text-sm bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                                ) : formData.lat && formData.lng ? (
+                                    <div className="space-y-3">
+                                        <div className="flex items-center text-green-700 bg-green-50 p-3 rounded-lg border border-green-100">
+                                            <Check className="h-5 w-5 mr-2 flex-shrink-0" />
+                                            <span className="text-sm font-medium">Current location detected successfully!</span>
+                                        </div>
+                                        <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-2">
+                                            <div className="flex items-start">
+                                                <MapPin className="h-4 w-4 text-blue-600 mr-2 mt-0.5" />
+                                                <p className="text-sm text-gray-800 leading-relaxed">
+                                                    {detectedLocation || "Location Name Pending..."}
+                                                </p>
+                                            </div>
+                                            <div className="flex gap-4 text-[10px] font-mono text-gray-400 pl-6">
+                                                <span>LAT: {Number(formData.lat).toFixed(6)}</span>
+                                                <span>LNG: {Number(formData.lng).toFixed(6)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-6">
+                                        <p className="text-gray-500 mb-4 text-sm">Waiting for location access...</p>
+                                        <button
+                                            type="button"
+                                            onClick={getLocation}
+                                            className="bg-blue-600 text-white px-6 py-2 rounded-md text-sm font-medium hover:bg-blue-700 transition-colors shadow-md"
+                                        >
+                                            Enable Location
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                <p className="text-xs text-gray-500 flex items-center">
+                                    <Info className="w-3 h-3 mr-1" />
+                                    Click on the map to mark the incident location precisely.
+                                </p>
+                                <div className="h-[300px] rounded-lg overflow-hidden border border-gray-200 shadow-inner z-0">
+                                    <MapContainer
+                                        center={mapCenter}
+                                        zoom={15}
+                                        style={{ height: '100%', width: '100%' }}
                                     >
-                                        Enable Location
-                                    </button>
+                                        <TileLayer
+                                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                                        />
+                                        <MapCenterer center={mapCenter} />
+                                        <LocationPicker
+                                            position={formData.lat && formData.lng ? [formData.lat, formData.lng] : null}
+                                            onLocationSelect={async (lat, lng) => {
+                                                setFormData({ ...formData, lat, lng });
+                                                // Reverse geocode
+                                                try {
+                                                    const response = await fetch(
+                                                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+                                                        { headers: { 'User-Agent': 'SafetyNet-App/1.0' } }
+                                                    );
+                                                    const data = await response.json();
+                                                    if (data && data.display_name) {
+                                                        setDetectedLocation(data.display_name);
+                                                    }
+                                                } catch (error) {
+                                                    console.error('Error fetching location:', error);
+                                                }
+                                            }}
+                                        />
+                                    </MapContainer>
                                 </div>
-                            )}
-                        </div>
+                                {formData.lat && formData.lng && (
+                                    <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                                        <div className="flex items-start">
+                                            <MapPin className="h-4 w-4 text-blue-600 mr-2 mt-0.5" />
+                                            <div>
+                                                <p className="text-xs font-semibold text-blue-900 mb-1">Selected Location:</p>
+                                                <p className="text-xs text-blue-800 leading-tight">
+                                                    {detectedLocation || `${Number(formData.lat).toFixed(6)}, ${Number(formData.lng).toFixed(6)}`}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
 
