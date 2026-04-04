@@ -722,7 +722,9 @@ const getIncidentById = async (req, res) => {
         const incident = await Incident.findById(req.params.id)
             .populate('reporter', 'name email phoneNumber')
             .populate('assignedAuthority', 'name email department authorityType phoneNumber')
-            .populate('calledAuthorities.authority', 'name email department phoneNumber');
+            .populate('calledAuthorities.authority', 'name email department phoneNumber')
+            .populate('finalResolutionReport.submittedBy', 'name department')
+            .populate('assistanceReports.authority', 'name department');
 
         if (!incident) {
             res.status(404);

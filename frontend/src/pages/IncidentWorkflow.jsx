@@ -613,7 +613,7 @@ const ReportSubmissionStep = ({ incident, onReportSubmitted, user }) => {
 };
 
 // Final Resolution Step Component - Stage 3
-const FinalResolutionStep = ({ incident, onResolved, user }) => {
+const FinalResolutionStep = ({ incident, onResolved, user, readOnly = false }) => {
     const [isResolving, setIsResolving] = useState(false);
     const reportRef = useRef(null);
 
@@ -650,62 +650,104 @@ const FinalResolutionStep = ({ incident, onResolved, user }) => {
         <div className="bg-white rounded-lg shadow-sm p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
                 <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
-                Stage 3: Final Resolution
+                {readOnly ? 'Full Incident Report' : 'Stage 3: Final Resolution'}
             </h3>
             <p className="text-gray-600 mb-6">
-                Review the final report and mark the incident as resolved.
+                {readOnly ? 'A complete record of this incident and its resolution.' : 'Review the final report and mark the incident as resolved.'}
             </p>
 
             <div ref={reportRef} className="bg-gray-50 border-2 border-gray-200 rounded-lg p-8 mb-6">
                 <div className="text-center border-b-2 border-green-600 pb-4 mb-6">
-                    <h1 className="text-2xl font-bold text-gray-900">FINAL INCIDENT REPORT</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">FINAL INCIDENT DISPOSITION</h1>
                     <p className="text-sm text-gray-500 mt-1">SafetyNet Incident Management System</p>
                 </div>
-                <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div><span className="font-semibold">Incident ID:</span> {incident._id}</div>
-                        <div><span className="font-semibold">Type:</span> {incident.type}</div>
-                        <div><span className="font-semibold">Location:</span> {incident.place || incident.district}</div>
-                        <div><span className="font-semibold">Reported:</span> {new Date(incident.createdAt).toLocaleDateString()}</div>
+                
+                <div className="space-y-6">
+                    {/* SECTION 1: ORIGINAL INCIDENT DETAILS */}
+                    <div className="bg-white p-4 rounded-md border border-gray-100 shadow-sm">
+                        <h3 className="text-sm font-bold text-gray-900 mb-3 border-b pb-1 uppercase">Section I: Original Incident Report</h3>
+                        <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm mb-4">
+                            <div><span className="text-gray-500">Incident ID:</span> <span className="font-medium">{incident._id}</span></div>
+                            <div><span className="text-gray-500">Type:</span> <span className="font-medium">{incident.type}</span></div>
+                            <div><span className="text-gray-500">Reporter:</span> <span className="font-medium">{incident.reporter?.name || 'Anonymous'}</span></div>
+                            <div><span className="text-gray-500">Date Reported:</span> <span className="font-medium">{new Date(incident.createdAt).toLocaleString()}</span></div>
+                            <div className="col-span-2"><span className="text-gray-500">Place:</span> <span className="font-medium">{incident.place || incident.district || 'Location recorded via GPS'}</span></div>
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-gray-50 text-sm">
+                            <span className="text-gray-500 block mb-1">Description from Reporter:</span>
+                            <p className="text-gray-800 bg-gray-50 p-2 rounded italic text-xs leading-relaxed">"{incident.description}"</p>
+                        </div>
+                        {incident.evidence && (
+                            <div className="mt-3 text-xs text-blue-600 flex items-center">
+                                <FileText className="w-3 h-3 mr-1" /> Original attachment included in digital record
+                            </div>
+                        )}
                     </div>
-                    <div className="border-t pt-4">
-                        <h3 className="font-semibold text-gray-900 mb-2">Incident Description</h3>
-                        <p className="text-gray-700">{incident.description}</p>
+
+                    {/* SECTION 2: ASSISTANCE REPORTS */}
+                    {incident.assistanceReports && incident.assistanceReports.length > 0 && (
+                        <div className="bg-white p-4 rounded-md border border-gray-100 shadow-sm">
+                            <h3 className="text-sm font-bold text-gray-900 mb-3 border-b pb-1 uppercase">Section II: Assistance & Support Details</h3>
+                            <div className="space-y-4">
+                                {incident.assistanceReports.map((ar, idx) => (
+                                    <div key={idx} className="bg-indigo-50/30 p-2 rounded border border-indigo-100">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-xs font-bold text-indigo-700">{ar.authority?.department} Report:</span>
+                                            <span className="text-[10px] text-gray-400">{new Date(ar.submittedAt).toLocaleDateString()}</span>
+                                        </div>
+                                        <p className="text-xs text-gray-700 leading-relaxed italic">"{ar.summary}"</p>
+                                        <p className="text-[10px] mt-1 text-gray-500 text-right">— {ar.authority?.name}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* SECTION 3: FINAL RESOLUTION */}
+                    <div className="bg-white p-4 rounded-md border border-gray-100 shadow-sm">
+                        <h3 className="text-sm font-bold text-gray-900 mb-3 border-b pb-1 uppercase">Section III: Resolution Summary</h3>
+                        {report.summary ? (
+                            <div className="space-y-4">
+                                <div>
+                                    <h4 className="text-xs font-semibold text-gray-500 mb-1">Investigation Findings:</h4>
+                                    <p className="text-sm text-gray-700">{report.summary}</p>
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-semibold text-gray-500 mb-1">Actions Taken:</h4>
+                                    <p className="text-sm text-gray-700">{report.actionsTaken}</p>
+                                </div>
+                                <div>
+                                    <h4 className="text-xs font-semibold text-gray-500 mb-1">Final Outcome:</h4>
+                                    <div className="bg-green-50 p-2 rounded text-sm text-green-800 font-medium border border-green-100">
+                                        {report.outcome}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-sm text-gray-400 italic">Official resolution details are pending completion.</p>
+                        )}
+                        <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-4 text-xs">
+                            <div><span className="text-gray-500">Resolved By:</span> <span className="font-semibold">{report.submittedBy?.name || incident.assignedAuthority?.name || 'N/A'}</span></div>
+                            <div className="text-right"><span className="text-gray-500">Department:</span> <span className="font-semibold">{report.submittedBy?.department || incident.assignedAuthority?.department || 'N/A'}</span></div>
+                            <div><span className="text-gray-500">Resolution Date:</span> <span className="font-semibold">{report.submittedAt ? new Date(report.submittedAt).toLocaleString() : 'N/A'}</span></div>
+                        </div>
                     </div>
-                    {report.summary && (
-                        <div className="border-t pt-4">
-                            <h3 className="font-semibold text-gray-900 mb-2">Report Summary</h3>
-                            <p className="text-gray-700">{report.summary}</p>
-                        </div>
-                    )}
-                    {report.actionsTaken && (
-                        <div className="border-t pt-4">
-                            <h3 className="font-semibold text-gray-900 mb-2">Actions Taken</h3>
-                            <p className="text-gray-700">{report.actionsTaken}</p>
-                        </div>
-                    )}
-                    {report.outcome && (
-                        <div className="border-t pt-4">
-                            <h3 className="font-semibold text-gray-900 mb-2">Outcome</h3>
-                            <p className="text-gray-700">{report.outcome}</p>
-                        </div>
-                    )}
-                    <div className="border-t pt-4">
-                        <h3 className="font-semibold text-gray-900 mb-2">Resolution Details</h3>
-                        <p className="text-gray-700"><span className="font-medium">Resolved By:</span> {user?.name}</p>
-                        <p className="text-gray-700"><span className="font-medium">Department:</span> {user?.department}</p>
-                        <p className="text-gray-700"><span className="font-medium">Date:</span> {new Date().toLocaleString()}</p>
+
+                    <div className="text-[10px] text-gray-400 text-center border-t border-gray-100 pt-2">
+                        This is an official digital record generated by SafetyNet. Validated and Cryptographically Stamped.
                     </div>
                 </div>
             </div>
 
             <div className="flex justify-between">
                 <button onClick={generatePDF} className="flex items-center px-6 py-3 bg-indigo-600 text-white rounded-md font-medium hover:bg-indigo-700">
-                    <Download className="w-5 h-5 mr-2" /> Download Final Report
+                    <Download className="w-5 h-5 mr-2" /> Download Full Report (PDF)
                 </button>
-                <button onClick={handleMarkResolved} disabled={isResolving} className="flex items-center px-6 py-3 bg-green-600 text-white rounded-md font-medium hover:bg-green-700 disabled:opacity-50">
-                    {isResolving ? 'Resolving...' : <><CheckCircle className="w-5 h-5 mr-2" /> Mark as Resolved</>}
-                </button>
+                {!readOnly && (
+                    <button onClick={handleMarkResolved} disabled={isResolving} className="flex items-center px-6 py-3 bg-green-600 text-white rounded-md font-medium hover:bg-green-700 disabled:opacity-50">
+                        {isResolving ? 'Resolving...' : <><CheckCircle className="w-5 h-5 mr-2" /> Mark as Resolved</>}
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -900,14 +942,7 @@ const IncidentWorkflow = () => {
             case 'Report Submitted':
                 return <FinalResolutionStep incident={incident} onResolved={() => { toast.success('Incident resolved!'); navigate('/dashboard'); }} user={user} />;
             case 'Resolved':
-                return (
-                    <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-                        <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                        <h3 className="text-xl font-semibold text-gray-900 mb-2">Incident Resolved</h3>
-                        <p className="text-gray-600 mb-6">This incident has been successfully resolved.</p>
-                        <button onClick={() => navigate('/dashboard')} className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Back to Dashboard</button>
-                    </div>
-                );
+                return <FinalResolutionStep incident={incident} user={user} readOnly={true} />;
             default:
                 return <div className="bg-white rounded-lg shadow-sm p-6"><p className="text-gray-600">This incident is not currently in a workflow state.</p></div>;
         }

@@ -459,15 +459,25 @@ const updateAlertStatus = async (req, res) => {
         }
 
         // Only admins can mark emergency alerts as resolved
-        if (req.body.status === 'Resolved' && req.user.role !== 'admin') {
-            res.status(403);
-            throw new Error('Only admins can mark emergency alerts as resolved. Authorities must complete their workflow first.');
-        }
+        if (req.body.status === 'Resolved') {
+            if (req.user.role !== 'admin') {
+                res.status(403);
+                throw new Error('Only admins can mark emergency alerts as resolved. Authorities must complete their workflow first.');
+            }
 
-        // Authority can update incident status but cannot resolve the alert directly
-        if (req.user.role === 'authority' && req.body.status === 'Resolved') {
-            res.status(403);
-            throw new Error('Authorities cannot resolve alerts. Please complete your workflow and submit the final report for admin review.');
+            // Check if all related incidents are resolved
+            const relatedIncidents = await Incident.find({ emergencyAlertId: alert._id });
+            
+            if (relatedIncidents.length === 0) {
+                res.status(400);
+                throw new Error('Cannot resolve an alert which has not been accepted by any authority. Revoke it instead if it was a false alarm.');
+            }
+
+            const unresolvedIncidents = relatedIncidents.filter(inc => inc.status !== 'Resolved');
+            if (unresolvedIncidents.length > 0) {
+                res.status(400);
+                throw new Error('All assigned authorities must resolve their incidents before the alert can be marked as resolved.');
+            }
         }
 
         alert.status = req.body.status;
