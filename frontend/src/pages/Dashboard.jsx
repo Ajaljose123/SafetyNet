@@ -59,6 +59,7 @@ const Dashboard = () => {
     const [loadingNearby, setLoadingNearby] = useState(false);
     const [selectedIncident, setSelectedIncident] = useState(null);
     const [currentUser, setCurrentUser] = useState(user); // Local state for fresh user data
+    const [activeTab, setActiveTab] = useState('emergency'); // Tabs for citizen dashboard: 'emergency' or 'normal'
 
     // Emergency Alert State
     const [alertType, setAlertType] = useState('Immediate Threat');
@@ -69,6 +70,11 @@ const Dashboard = () => {
     const [rejectionReason, setRejectionReason] = useState('');
     const [isResponding, setIsResponding] = useState(false);
     const [showRejectionModal, setShowRejectionModal] = useState(false);
+
+    // Revocation state
+    const [showRevokeModal, setShowRevokeModal] = useState(false);
+    const [revocationReason, setRevocationReason] = useState('');
+    const [isRevoking, setIsRevoking] = useState(false);
 
     // Rating state for admin
     const [rating, setRating] = useState(0);
@@ -98,7 +104,8 @@ const Dashboard = () => {
         inProgress: incidents.filter(i => i.status === 'In Progress').length,
         visitPlace: incidents.filter(i => i.status === 'Visit Place').length,
         reportSubmitted: incidents.filter(i => i.status === 'Report Submitted').length,
-        resolved: incidents.filter(i => i.status === 'Resolved').length
+        resolved: incidents.filter(i => i.status === 'Resolved').length,
+        revoked: incidents.filter(i => i.status === 'Revoked').length
     };
 
     const filteredIncidents = incidents.filter(incident => {
@@ -109,16 +116,18 @@ const Dashboard = () => {
     });
 
     const sortedFilteredIncidents = [...filteredIncidents].sort((a, b) => {
-        // First, sort by resolved status (non-resolved first)
+        // Priority 1: Resolved status (non-resolved first)
         const aResolved = a.status === 'Resolved';
         const bResolved = b.status === 'Resolved';
-        
-        if (aResolved !== bResolved) {
-            return aResolved ? 1 : -1;
-        }
-        
-        // Then, sort by timestamp in ascending order (earlier first)
-        return new Date(a.createdAt) - new Date(b.createdAt);
+        if (aResolved !== bResolved) return aResolved ? 1 : -1;
+
+        // Priority 2: Emergency Alert status (emergency alerts first)
+        const aIsEmergency = a.description?.includes('[EMERGENCY ALERT]');
+        const bIsEmergency = b.description?.includes('[EMERGENCY ALERT]');
+        if (aIsEmergency !== bIsEmergency) return aIsEmergency ? -1 : 1;
+
+        // Priority 3: Timestamp (newest first)
+        return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
     // Verification Modal State
@@ -344,6 +353,25 @@ const Dashboard = () => {
         }
     };
 
+    const handleRevokeIncident = async (reason) => {
+        if (!selectedIncident) return;
+        setIsRevoking(true);
+        try {
+            const { data } = await api.put(`/incidents/${selectedIncident._id}/revoke`, { reason });
+            toast.success('Incident revoked successfully');
+            fetchIncidents();
+            setSelectedIncident(data);
+            setShowRevokeModal(false);
+            setRevocationReason('');
+        } catch (error) {
+            console.error(error);
+            toast.error(error.response?.data?.message || 'Failed to revoke incident');
+        } finally {
+            setIsRevoking(false);
+        }
+    };
+
+
     // Handle authority rating by admin
     const handleRateAuthority = async (starRating) => {
         if (!selectedIncident) return;
@@ -380,7 +408,8 @@ const Dashboard = () => {
         'In Progress': 'bg-yellow-100 text-yellow-800',
         'Visit Place': 'bg-purple-100 text-purple-800',
         'Report Submitted': 'bg-blue-100 text-blue-800',
-        'Resolved': 'bg-green-100 text-green-800'
+        'Resolved': 'bg-green-100 text-green-800',
+        'Revoked': 'bg-gray-100 text-gray-800'
     };
 
     const handleProfileSubmit = async (e) => {
@@ -996,8 +1025,41 @@ const Dashboard = () => {
                 </div>
             </div>
 
+            {/* Citizen Dashboard Tabs */}
+            {currentUser.role === 'citizen' && (
+                <div className="flex flex-wrap gap-4 mb-8 bg-white p-2 rounded-xl shadow-sm border border-gray-100">
+                    <button
+                        onClick={() => setActiveTab('emergency')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-bold transition-all duration-300 ${
+                            activeTab === 'emergency'
+                                ? 'bg-red-600 text-white shadow-lg shadow-red-200 translate-y-[-2px]'
+                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                        }`}
+                    >
+                        <AlertOctagon className={`w-5 h-5 ${activeTab === 'emergency' ? 'animate-pulse' : ''}`} />
+                        Emergency Cases
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('normal')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-bold transition-all duration-300 ${
+                            activeTab === 'normal'
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 translate-y-[-2px]'
+                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                        }`}
+                    >
+                        <Shield className="w-5 h-5" />
+                        Normal Cases
+                    </button>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {sortedFilteredIncidents.map((incident) => (
+                {sortedFilteredIncidents
+                    .filter(incident => {
+                        if (currentUser.role !== 'citizen' || searchTerm || statusFilter) return true;
+                        return activeTab === 'emergency' ? incident.isEmergency : !incident.isEmergency;
+                    })
+                    .map((incident) => (
                     <div
                         key={incident._id}
                         onClick={() => {
@@ -1510,6 +1572,44 @@ const Dashboard = () => {
                                         )}
 
                                         {/* Reporter Info */}
+                                        
+                                        {currentUser.role === 'citizen' && 
+                                         !selectedIncident.isEmergency && 
+                                         !['Resolved', 'Revoked'].includes(selectedIncident.status) && (
+                                            <div className="border-t border-gray-200 pt-4 mt-6">
+                                                <button
+                                                    onClick={() => setShowRevokeModal(true)}
+                                                    className="w-full bg-gray-50 text-gray-600 px-4 py-2 rounded-md font-medium hover:bg-red-50 hover:text-red-700 transition-all flex items-center justify-center gap-2 border border-gray-200"
+                                                >
+                                                    <X className="w-4 h-4" />
+                                                    Revoke This Incident
+                                                </button>
+                                                <p className="text-xs text-gray-500 mt-2 text-center">
+                                                    Only normal cases can be revoked. Revoking will stop all authority actions.
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        {selectedIncident.status === 'Revoked' && selectedIncident.revocationReason && (
+                                            <div className="border-t border-gray-200 pt-4 mt-6">
+                                                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                                                    <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center">
+                                                        <X className="w-4 h-4 mr-2" />
+                                                        Incident Revoked
+                                                    </h4>
+                                                    <p className="text-sm text-gray-600 mb-2">
+                                                        <span className="font-medium">Reason:</span> {selectedIncident.revocationReason}
+                                                    </p>
+                                                    {selectedIncident.revokedAt && (
+                                                        <p className="text-xs text-gray-500">
+                                                            Revoked on: {new Date(selectedIncident.revokedAt).toLocaleString()}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Reporter Info */}
                                         {(currentUser.role === 'admin' || currentUser.role === 'authority') && selectedIncident.reporter && (
                                             <div className="border border-gray-200 p-4 rounded-lg">
                                                 <h3 className="text-sm font-semibold text-gray-500 mb-2 flex items-center">
@@ -1826,6 +1926,47 @@ const Dashboard = () => {
                     </div>
                 </div>
             )}
+
+            {/* Revocation Reason Modal */}
+            {showRevokeModal && selectedIncident && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                            <X className="text-red-600" />
+                            Revoke Incident Report
+                        </h3>
+                        <p className="text-gray-600 text-sm mb-4">
+                            Are you sure you want to revoke this incident report? Please provide a valid reason for revocation. This action cannot be undone.
+                        </p>
+                        <textarea
+                            value={revocationReason}
+                            onChange={(e) => setRevocationReason(e.target.value)}
+                            rows={4}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-red-500 focus:border-red-500 mb-4"
+                            placeholder="Why are you revoking this report? (e.g., Resolved personally, reported by mistake...)"
+                        />
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => {
+                                    setShowRevokeModal(false);
+                                    setRevocationReason('');
+                                }}
+                                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={() => handleRevokeIncident(revocationReason)}
+                                disabled={isRevoking || !revocationReason.trim()}
+                                className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50"
+                            >
+                                {isRevoking ? 'Revoking...' : 'Confirm Revocation'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
 
             {sortedFilteredIncidents.length === 0 && (
                 <div className="text-center py-12 bg-white rounded-lg shadow-sm">

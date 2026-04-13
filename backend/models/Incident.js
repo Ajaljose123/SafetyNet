@@ -44,7 +44,7 @@ const incidentSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['Reported', 'Assigned', 'In Progress', 'Visit Place', 'Report Submitted', 'Resolved'],
+        enum: ['Reported', 'Assigned', 'In Progress', 'Visit Place', 'Report Submitted', 'Resolved', 'Revoked'],
         default: 'Reported'
     },
     // Final resolution report
@@ -152,7 +152,7 @@ const incidentSchema = new mongoose.Schema({
             }
         }
     }],
-    // Rejection tracking
+    // Rejection/Revocation tracking
     rejectionReason: {
         type: String,
         default: ''
@@ -164,6 +164,14 @@ const incidentSchema = new mongoose.Schema({
     rejectedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
+        default: null
+    },
+    revocationReason: {
+        type: String,
+        default: ''
+    },
+    revokedAt: {
+        type: Date,
         default: null
     },
     // Track authority's GPS location at visit

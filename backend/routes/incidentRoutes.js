@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getIncidents, createIncident, updateIncidentStatus, assignIncidentToAuthority, getNearbyAuthorities, updateVisitLocation, submitIncidentReport, callAuthority, respondToAssistance, getIncidentById, rejectIncident, submitAssistanceReport, markIncidentResolved, rateAuthority } = require('../controllers/incidentController');
+const { getIncidents, createIncident, updateIncidentStatus, assignIncidentToAuthority, getNearbyAuthorities, updateVisitLocation, submitIncidentReport, callAuthority, respondToAssistance, getIncidentById, rejectIncident, submitAssistanceReport, markIncidentResolved, rateAuthority, revokeIncident } = require('../controllers/incidentController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
@@ -52,5 +52,9 @@ router.route('/:id/assistance-report')
 // Citizen rating route (after resolution)
 router.route('/:id/rate-authority')
     .put(protect, authorize('citizen'), rateAuthority);
+
+// Citizen revocation route
+router.route('/:id/revoke')
+    .put(protect, authorize('citizen'), revokeIncident);
 
 module.exports = router;

@@ -122,7 +122,7 @@ const Register = () => {
                         </button>
                     </div>
                     <div className="text-center text-sm">
-                        <Link to="/" className="font-medium text-blue-600 hover:text-blue-500">
+                        <Link to="/login" className="font-medium text-blue-600 hover:text-blue-500">
                             Already have an account? Log in
                         </Link>
                     </div>

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Shield, LogOut, Bell, AlertTriangle, AlertOctagon } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -7,6 +7,8 @@ import api from '../services/api';
 const Navbar = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const isPublicPage = ['/', '/login', '/register'].includes(location.pathname);
     const [unreadCount, setUnreadCount] = useState(0);
     const [emergencyAlerts, setEmergencyAlerts] = useState([]);
     const [hasActiveEmergency, setHasActiveEmergency] = useState(false);
@@ -67,7 +69,7 @@ const Navbar = () => {
     return (
         <>
             {/* Emergency Alert Banner */}
-            {hasActiveEmergency && (
+            {hasActiveEmergency && !isPublicPage && (
                 <div className="bg-red-600 text-white px-4 py-2 animate-pulse">
                     <div className="max-w-7xl mx-auto flex items-center justify-between">
                         <div className="flex items-center space-x-2">
@@ -86,12 +88,12 @@ const Navbar = () => {
                 </div>
             )}
             
-            <nav className={`bg-slate-800 text-white shadow-lg ${hasActiveEmergency ? 'border-b-4 border-red-600' : ''}`}>
+            <nav className={`bg-slate-800 text-white shadow-lg ${hasActiveEmergency && !isPublicPage ? 'border-b-4 border-red-600' : ''}`}>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-16">
                         <div className="flex items-center">
-                            <Link to="/dashboard" className="flex items-center space-x-2">
-                                <Shield className={`h-8 w-8 ${hasActiveEmergency ? 'text-red-400 animate-pulse' : 'text-blue-400'}`} />
+                            <Link to={user ? "/dashboard" : "/"} className="flex items-center space-x-2">
+                                <Shield className={`h-8 w-8 ${hasActiveEmergency && !isPublicPage ? 'text-red-400 animate-pulse' : 'text-blue-400'}`} />
                                 <span className="font-bold text-xl">SafetyNet</span>
                             </Link>
                         </div>
@@ -142,7 +144,7 @@ const Navbar = () => {
                             </div>
                         ) : (
                             <div className="flex items-center space-x-4">
-                                <Link to="/" className="text-gray-300 hover:text-white font-medium">
+                                <Link to="/login" className="text-gray-300 hover:text-white font-medium">
                                     Login
                                 </Link>
                                 <Link to="/register" className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-md font-medium transition-colors">

@@ -5,11 +5,11 @@ const PrivateRoute = ({ children, roles }) => {
     const { user } = useAuth();
 
     if (!user) {
-        return <Navigate to="/" />;
+        return <Navigate to="/login" />;
     }
 
     if (roles && roles.length > 0 && !roles.includes(user.role)) {
-        return <Navigate to="/" />; // Redirect to dashboard if not authorized
+        return <Navigate to="/dashboard" />; // Redirect to dashboard if not authorized
     }
 
     return children;

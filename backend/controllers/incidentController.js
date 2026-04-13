@@ -816,6 +816,73 @@ const rejectIncident = async (req, res) => {
     }
 };
 
+// @desc    Revoke incident (citizen revokes their own incident)
+// @route   PUT /api/incidents/:id/revoke
+// @access  Private/Citizen
+const revokeIncident = async (req, res) => {
+    try {
+        const incident = await Incident.findById(req.params.id);
+
+        if (!incident) {
+            res.status(404);
+            throw new Error('Incident not found');
+        }
+
+        // Only the reporter can revoke
+        if (incident.reporter.toString() !== req.user._id.toString()) {
+            res.status(403);
+            throw new Error('Not authorized to revoke this incident');
+        }
+
+        // Cannot revoke if it's an emergency
+        if (incident.isEmergency) {
+             res.status(400);
+             throw new Error('Emergency alerts cannot be revoked manually. Please contact support if this was an error.');
+        }
+
+        // Check current status - cannot revoke if already resolved or revoked
+        if (['Resolved', 'Revoked'].includes(incident.status)) {
+            res.status(400);
+            throw new Error(`Cannot revoke incident that is already ${incident.status.toLowerCase()}`);
+        }
+
+        const { reason } = req.body;
+        if (!reason || !reason.trim()) {
+            res.status(400);
+            throw new Error('Please provide a reason for revocation');
+        }
+
+        incident.status = 'Revoked';
+        incident.revocationReason = reason;
+        incident.revokedAt = new Date();
+
+        const updatedIncident = await incident.save();
+
+        // Notify admins
+        const adminIds = await getAdminIds();
+        for (const adminId of adminIds) {
+            await createNotification(
+                adminId,
+                'Incident Revoked by Citizen',
+                `Incident ${incident._id} (${incident.type}) has been revoked by the reporter. Reason: "${reason}".`
+            );
+        }
+
+        // Notify assigned authority if any
+        if (incident.assignedAuthority) {
+            await createNotification(
+                incident.assignedAuthority,
+                'Assigned Incident Revoked',
+                `The ${incident.type} incident (ID: ${incident._id}) you were assigned to has been revoked by the citizen. Reason: "${reason}".`
+            );
+        }
+
+        res.status(200).json(updatedIncident);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
 // @desc    Submit assistance report (called authority submits report)
 // @access  Private/Authority
 const submitAssistanceReport = async (req, res) => {
@@ -969,4 +1036,5 @@ module.exports = {
     submitAssistanceReport,
     markIncidentResolved,
     rateAuthority,
+    revokeIncident,
 };
