@@ -271,6 +271,15 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
         }
     };
 
+    const navigateToIncident = () => {
+        if (incident.location && incident.location.lat && incident.location.lng) {
+            const url = `https://www.google.com/maps/dir/?api=1&destination=${incident.location.lat},${incident.location.lng}`;
+            window.open(url, '_blank');
+        } else {
+            toast.error('Incident location coordinates not found');
+        }
+    };
+
     return (
         <div className="bg-white rounded-lg shadow-sm p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
@@ -321,9 +330,19 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                         </h4>
                         <p className="text-xs text-blue-700">Get your current GPS location to verify you are at the incident site</p>
                     </div>
-                    <button onClick={getCurrentLocation} disabled={isGettingLocation} className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50">
-                        {isGettingLocation ? 'Getting Location...' : <><Crosshair className="w-4 h-4 mr-2" /> Get Current Location</>}
-                    </button>
+                    <div className="flex gap-3">
+                        <button 
+                            onClick={navigateToIncident} 
+                            className="flex items-center px-4 py-2 bg-white text-blue-600 border border-blue-600 rounded-md hover:bg-blue-50 transition-colors"
+                            title="Open Google Maps for navigation"
+                        >
+                            <Navigation className="w-4 h-4 mr-2" />
+                            Navigate to Site
+                        </button>
+                        <button onClick={getCurrentLocation} disabled={isGettingLocation} className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50">
+                            {isGettingLocation ? 'Getting Location...' : <><Crosshair className="w-4 h-4 mr-2" /> Get Current Location</>}
+                        </button>
+                    </div>
                 </div>
                 
                 {locationMatchStatus && (
