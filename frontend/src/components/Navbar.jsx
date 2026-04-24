@@ -38,17 +38,17 @@ const Navbar = () => {
         };
 
         let notificationInterval, emergencyInterval;
-        
+
         if (user) {
             fetchUnreadCount();
             fetchEmergencyAlerts();
-            
+
             // Poll for new notifications every 30 seconds
             notificationInterval = setInterval(fetchUnreadCount, 30000);
             // Poll for emergency alerts every 10 seconds (more frequent for emergencies)
             emergencyInterval = setInterval(fetchEmergencyAlerts, 10000);
         }
-        
+
         return () => {
             if (notificationInterval) clearInterval(notificationInterval);
             if (emergencyInterval) clearInterval(emergencyInterval);
@@ -78,8 +78,8 @@ const Navbar = () => {
                                 🚨 EMERGENCY ALERT ACTIVE - {emergencyAlerts.length} Active {emergencyAlerts.length === 1 ? 'Alert' : 'Alerts'} 🚨
                             </span>
                         </div>
-                        <Link 
-                            to="/alerts" 
+                        <Link
+                            to="/alerts"
                             className="bg-white text-red-600 px-3 py-1 rounded-md text-xs font-bold hover:bg-red-50 transition-colors"
                         >
                             View Details
@@ -87,7 +87,7 @@ const Navbar = () => {
                     </div>
                 </div>
             )}
-            
+
             <nav className={`bg-slate-800 text-white shadow-lg ${hasActiveEmergency && !isPublicPage ? 'border-b-4 border-red-600' : ''}`}>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-16">
@@ -110,8 +110,8 @@ const Navbar = () => {
                                         Manage Users
                                     </Link>
                                 )}
-                                <Link 
-                                    to="/alerts" 
+                                <Link
+                                    to="/alerts"
                                     className={`relative ${hasActiveEmergency ? 'text-red-400 animate-pulse' : 'text-red-400 hover:text-red-300'}`}
                                 >
                                     <AlertTriangle className="h-5 w-5" />

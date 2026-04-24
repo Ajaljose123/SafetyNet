@@ -18,17 +18,17 @@ const Alerts = () => {
     const fetchAlerts = async () => {
         try {
             const { data } = await api.get('/alerts');
-            
+
             // Filter: separate active and resolved alerts
             const activeAlerts = data.filter(alert => alert.status === 'Active');
             const resolved = data.filter(alert => alert.status === 'Resolved');
-            
+
             // Sort: newer alerts come first
             const sortFn = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
-            
+
             setAlerts(activeAlerts.sort(sortFn));
             setResolvedAlerts(resolved.sort(sortFn));
-            
+
             // Fetch location details for each alert
             data.forEach(async (alert) => {
                 if (alert.location && alert.location.lat && alert.location.lng && !locationDetails[alert._id]) {
@@ -49,7 +49,7 @@ const Alerts = () => {
                     }
                 }
             });
-            
+
             // Fetch incident statuses for accepted alerts (efficiency: fetch all once)
             try {
                 const { data: incidentsData } = await api.get('/incidents');
@@ -57,17 +57,17 @@ const Alerts = () => {
                 data.forEach(alert => {
                     // Find incidents related to this alert
                     const relatedIncidents = incidentsData.filter(inc => inc.emergencyAlertId === alert._id);
-                    
+
                     if (relatedIncidents.length > 0) {
                         let incidentToShow;
-                        
+
                         if (user?.role === 'authority') {
                             // For authority, prioritize THEIR assigned incident
-                            incidentToShow = relatedIncidents.find(inc => 
+                            incidentToShow = relatedIncidents.find(inc =>
                                 (inc.assignedAuthority?._id || inc.assignedAuthority) === user._id
                             );
                         }
-                        
+
                         // Fallback to the first incident for admins/citizens or if no specific assignment found
                         if (!incidentToShow) {
                             incidentToShow = relatedIncidents[0];
@@ -111,7 +111,7 @@ const Alerts = () => {
                             const deadline = new Date(assignment.responseDeadline);
                             const now = new Date();
                             const diff = deadline - now;
-                            
+
                             if (diff > 0) {
                                 const minutes = Math.floor(diff / 60000);
                                 const seconds = Math.floor((diff % 60000) / 1000);
@@ -144,7 +144,7 @@ const Alerts = () => {
     const acceptAlert = async (alertId) => {
         try {
             const { data } = await api.put(`/alerts/${alertId}/accept`);
-            
+
             // Store the created incident info
             if (data.incident) {
                 setAcceptedIncidents(prev => ({
@@ -152,7 +152,7 @@ const Alerts = () => {
                     [alertId]: data.incident
                 }));
             }
-            
+
             toast.success(data.message || 'You have accepted the emergency alert. Please respond immediately!');
             fetchAlerts();
         } catch (error) {
@@ -203,14 +203,14 @@ const Alerts = () => {
         );
         const countdownKey = `${alert._id}-${assignmentIndex}`;
         const countdown = countdowns[countdownKey];
-        
+
         // Find the incident for this alert. Prioritize the one just accepted, then the one from our status map.
         const createdIncident = acceptedIncidents[alert._id] || (incidentStatuses[alert._id] ? { _id: incidentStatuses[alert._id]._id } : null);
         const isResolvedStatus = incidentStatuses[alert._id]?.status === 'Resolved';
 
         return (
-            <div 
-                key={alert._id} 
+            <div
+                key={alert._id}
                 className={`bg-white rounded-lg shadow-md hover:shadow-lg transition-all transform hover:-translate-y-1 cursor-pointer overflow-hidden border-2 
                     ${alert.status === 'Active' ? 'border-red-300 hover:border-red-400' : 'border-green-200 opacity-90'}`}
             >
@@ -243,10 +243,10 @@ const Alerts = () => {
                             )}
                         </div>
                     </div>
-                    
+
                     {/* Description */}
                     <p className="text-gray-700 mb-4 line-clamp-3 font-medium">{alert.description}</p>
-                    
+
                     {/* Location and Reporter */}
                     <div className="space-y-2 text-sm text-gray-500 mb-4">
                         <div className="flex items-start gap-2">
@@ -274,7 +274,7 @@ const Alerts = () => {
                             </span>
                         </div>
                     </div>
-                    
+
                     {/* Assigned Authorities */}
                     {alert.assignedAuthorities && alert.assignedAuthorities.length > 0 && (
                         <div className="border-t border-gray-200 pt-4 mt-4">
@@ -283,7 +283,7 @@ const Alerts = () => {
                             </h5>
                             <div className="space-y-2">
                                 {alert.assignedAuthorities.map((assignment, idx) => {
-                                    
+
                                     return (
                                         <div key={idx} className={`flex items-center justify-between p-2 rounded ${assignment.accepted ? 'bg-green-50' : 'bg-gray-50'}`}>
                                             <div className="flex items-center gap-2">
@@ -312,7 +312,7 @@ const Alerts = () => {
                             </div>
                         </div>
                     )}
-                    
+
                     {/* Investigation Status */}
                     {incidentStatuses[alert._id] && (
                         <div className="border-t border-gray-200 pt-4 mt-4">
@@ -333,7 +333,7 @@ const Alerts = () => {
                                         </span>
                                     )}
                                 </div>
-                                
+
                                 {/* Progress indicator */}
                                 <div className="mt-2">
                                     <div className="flex items-center justify-between text-xs text-gray-600 mb-1">
@@ -350,22 +350,22 @@ const Alerts = () => {
                                         </span>
                                     </div>
                                     <div className="w-full bg-gray-200 rounded-full h-2">
-                                        <div 
+                                        <div
                                             className="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all duration-500"
-                                            style={{ 
-                                                width: `${Math.min((( [
+                                            style={{
+                                                width: `${Math.min((([
                                                     'Reported',
                                                     'Assigned',
                                                     'In Progress',
                                                     'Visit Place',
                                                     'Report Submitted',
                                                     'Resolved'
-                                                ].indexOf(incidentStatuses[alert._id].status) + 1) / 6) * 100, 100)}%` 
+                                                ].indexOf(incidentStatuses[alert._id].status) + 1) / 6) * 100, 100)}%`
                                             }}
                                         ></div>
                                     </div>
                                 </div>
-                                
+
                                 {/* Status-specific icons and messages */}
                                 {incidentStatuses[alert._id].status === 'In Progress' && (
                                     <div className="mt-2 flex items-center gap-2 text-xs text-yellow-800 bg-yellow-50 p-2 rounded">
@@ -373,21 +373,21 @@ const Alerts = () => {
                                         <span>Authority is actively investigating</span>
                                     </div>
                                 )}
-                                
+
                                 {incidentStatuses[alert._id].status === 'Visit Place' && (
                                     <div className="mt-2 flex items-center gap-2 text-xs text-purple-800 bg-purple-50 p-2 rounded">
                                         <MapPin className="w-3 h-3" />
                                         <span>Authority at the incident location</span>
                                     </div>
                                 )}
-                                
+
                                 {incidentStatuses[alert._id].status === 'Report Submitted' && (
                                     <div className="mt-2 flex items-center gap-2 text-xs text-blue-800 bg-blue-50 p-2 rounded">
                                         <FileText className="w-3 h-3" />
                                         <span>Final report submitted, awaiting evaluation</span>
                                     </div>
                                 )}
-                                
+
                                 {incidentStatuses[alert._id].status === 'Resolved' && (
                                     <div className="mt-2 flex items-center gap-2 text-xs text-green-800 bg-green-50 p-2 rounded">
                                         <CheckCircle2 className="w-3 h-3" />
@@ -397,7 +397,7 @@ const Alerts = () => {
                             </div>
                         </div>
                     )}
-                    
+
                     {/* Action Section */}
                     {alert.status === 'Active' && (
                         <div className="border-t border-gray-200 pt-4 mt-4">
@@ -420,7 +420,7 @@ const Alerts = () => {
                                     </button>
                                 </div>
                             )}
-                            
+
                             {isAccepted && createdIncident && (
                                 <Link
                                     to={`/incident/${createdIncident._id}/workflow`}
@@ -431,7 +431,7 @@ const Alerts = () => {
                                     <ArrowRight className="w-4 h-4" />
                                 </Link>
                             )}
-                            
+
                             {/* Only Admin can mark alert as resolved, but only if incident is resolved */}
                             {user.role === 'admin' && (
                                 <div className="mt-2">
@@ -439,8 +439,8 @@ const Alerts = () => {
                                         disabled={!isResolvedStatus}
                                         onClick={() => updateStatus(alert._id, 'Resolved')}
                                         className={`w-full py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 font-bold
-                                            ${isResolvedStatus 
-                                                ? 'bg-green-600 hover:bg-green-700 text-white shadow-md' 
+                                            ${isResolvedStatus
+                                                ? 'bg-green-600 hover:bg-green-700 text-white shadow-md'
                                                 : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'}`}
                                     >
                                         <CheckCircle2 className="w-4 h-4" />
@@ -484,7 +484,7 @@ const Alerts = () => {
                         {alerts.length}
                     </span>
                 </div>
-                
+
                 {alerts.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {alerts.map(alert => renderAlertTile(alert))}
@@ -507,7 +507,7 @@ const Alerts = () => {
                             {resolvedAlerts.length}
                         </span>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         {resolvedAlerts.map(alert => renderAlertTile(alert))}
                     </div>

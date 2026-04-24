@@ -297,12 +297,12 @@ const Dashboard = () => {
     // Handle incident rejection by authority
     const handleRejectIncident = async (reason) => {
         if (!selectedIncident) return;
-        
+
         setIsResponding(true);
         try {
             await api.put(`/incidents/${selectedIncident._id}/reject`, { reason });
             toast.success('Incident rejected successfully');
-            
+
             // Refresh incidents and close modal
             await fetchIncidents();
             setSelectedIncident(null);
@@ -319,11 +319,11 @@ const Dashboard = () => {
     // Handle assistance response (accept/reject)
     const handleAssistanceResponse = async (response, reason = '') => {
         if (!selectedIncident) return;
-        
+
         setIsResponding(true);
         try {
             let requestBody = { response };
-            
+
             if (response === 'rejected') {
                 if (!reason.trim()) {
                     toast.error('Please provide a reason for rejection');
@@ -332,15 +332,15 @@ const Dashboard = () => {
                 }
                 requestBody.rejectionReason = reason;
             }
-            
+
             await api.put(`/incidents/${selectedIncident._id}/assistance-response`, requestBody);
             toast.success(`Assistance request ${response === 'accepted' ? 'accepted' : 'rejected'} successfully`);
-            
+
             // Refresh incidents and selected incident
             await fetchIncidents();
             const { data } = await api.get(`/incidents/${selectedIncident._id}`);
             setSelectedIncident(data);
-            
+
             // Reset state
             setAssistanceResponse(null);
             setRejectionReason('');
@@ -375,21 +375,21 @@ const Dashboard = () => {
     // Handle authority rating by admin
     const handleRateAuthority = async (starRating) => {
         if (!selectedIncident) return;
-        
+
         setIsRating(true);
         try {
             const requestBody = {
                 rating: starRating,
                 comment: ratingComment.trim()
             };
-            
+
             await api.put(`/incidents/${selectedIncident._id}/rate-authority`, requestBody);
             toast.success(`Successfully rated authority ${starRating} stars!`);
-            
+
             // Refresh the incident data to show updated rating
             const { data } = await api.get(`/incidents/${selectedIncident._id}`);
             setSelectedIncident(data);
-            
+
             // Reset rating state
             setRating(0);
             setHover(0);
@@ -593,11 +593,10 @@ const Dashboard = () => {
                                         {[1, 2, 3, 4, 5].map((star) => (
                                             <Star
                                                 key={star}
-                                                className={`w-5 h-5 ${
-                                                    star <= Math.round(currentUser.averageRating || 0)
+                                                className={`w-5 h-5 ${star <= Math.round(currentUser.averageRating || 0)
                                                         ? 'fill-yellow-400 text-yellow-400'
                                                         : 'fill-gray-300 text-gray-300'
-                                                }`}
+                                                    }`}
                                             />
                                         ))}
                                     </div>
@@ -631,12 +630,12 @@ const Dashboard = () => {
                         <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_20%_80%,_rgba(255,255,255,0.3)_0%,_transparent_50%)]"></div>
                         <div className="absolute top-0 right-0 w-full h-full bg-[radial-gradient(circle_at_80%_20%,_rgba(255,255,255,0.2)_0%,_transparent_50%)]"></div>
                     </div>
-                    
+
                     {/* Emergency badge */}
                     <div className="absolute top-4 right-4 bg-yellow-400 text-red-900 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider animate-pulse shadow-lg">
                         EMERGENCY
                     </div>
-                    
+
                     <div className="relative z-10">
                         <div className="flex items-center mb-6">
                             <div className="bg-white/20 p-3 rounded-full mr-4 backdrop-blur-sm">
@@ -651,7 +650,7 @@ const Dashboard = () => {
                                 </p>
                             </div>
                         </div>
-                        
+
                         <form onSubmit={handleCreateAlert} className="space-y-5">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="relative">
@@ -762,7 +761,7 @@ const Dashboard = () => {
                                         )}
                                     </div>
                                 )}
-                            
+
                                 {/* ID Document - Show but disabled for verified users */}
                                 <div className={currentUser.role === 'authority' ? 'md:col-span-2' : ''}>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -817,112 +816,112 @@ const Dashboard = () => {
                                 </div>
                             </div>
 
-                                {/* Location Section */}
-                                <div className="border-t border-gray-200 pt-4 mt-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-3 flex items-center">
-                                        <Navigation className="w-4 h-4 mr-2" />
-                                        Location Details
-                                    </label>
+                            {/* Location Section */}
+                            <div className="border-t border-gray-200 pt-4 mt-4">
+                                <label className="block text-sm font-medium text-gray-700 mb-3 flex items-center">
+                                    <Navigation className="w-4 h-4 mr-2" />
+                                    Location Details
+                                </label>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {/* District Dropdown */}
-                                        <div className="mb-3">
-                                            <label className="block text-xs text-gray-500 mb-1">Select District</label>
-                                            <select
-                                                value={selectedDistrict}
-                                                onChange={(e) => handleDistrictChange(e.target.value)}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                                                required
-                                            >
-                                                <option value="">-- Select District --</option>
-                                                {DISTRICTS.map(district => (
-                                                    <option key={district.name} value={district.name}>
-                                                        {district.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        {/* Place Search with Autocomplete */}
-                                        <div className="mb-3 relative">
-                                            <label className="block text-xs text-gray-500 mb-1">Search Place/Area</label>
-                                            <input
-                                                type="text"
-                                                value={locationQuery}
-                                                onChange={(e) => {
-                                                    setLocationQuery(e.target.value);
-                                                    setShowPlaceSuggestions(true);
-                                                }}
-                                                onFocus={() => setShowPlaceSuggestions(true)}
-                                                disabled={!selectedDistrict}
-                                                placeholder={selectedDistrict ? "Type to search places..." : "Select district first"}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                                            />
-                                            {showPlaceSuggestions && selectedDistrict && filteredPlaces.length > 0 && (
-                                                <div className="absolute z-[1000] w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-40 overflow-y-auto">
-                                                    {filteredPlaces.map((place, index) => (
-                                                        <button
-                                                            key={index}
-                                                            type="button"
-                                                            onClick={() => handlePlaceSelect(place)}
-                                                            className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm"
-                                                        >
-                                                            {place}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {/* District Dropdown */}
+                                    <div className="mb-3">
+                                        <label className="block text-xs text-gray-500 mb-1">Select District</label>
+                                        <select
+                                            value={selectedDistrict}
+                                            onChange={(e) => handleDistrictChange(e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                                            required
+                                        >
+                                            <option value="">-- Select District --</option>
+                                            {DISTRICTS.map(district => (
+                                                <option key={district.name} value={district.name}>
+                                                    {district.name}
+                                                </option>
+                                            ))}
+                                        </select>
                                     </div>
 
-                                    {/* Map */}
-                                    {selectedDistrict && (
-                                        <div className="mt-3">
-                                            <label className="block text-xs text-gray-500 mb-1">Pin your location on map</label>
-                                            <div className="h-64 rounded-md overflow-hidden border border-gray-300" style={{ minHeight: '256px' }}>
-                                                <MapContainer
-                                                    center={mapCenter}
-                                                    zoom={13}
-                                                    scrollWheelZoom={false}
-                                                    style={{ height: '256px', width: '100%' }}
-                                                >
-                                                    <TileLayer
-                                                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                                                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                                    />
-                                                    <Marker position={markerPosition}>
-                                                        <Popup>
-                                                            {selectedPlace || 'Selected Location'}
-                                                        </Popup>
-                                                    </Marker>
-                                                    <MapUpdater center={mapCenter} />
-                                                </MapContainer>
+                                    {/* Place Search with Autocomplete */}
+                                    <div className="mb-3 relative">
+                                        <label className="block text-xs text-gray-500 mb-1">Search Place/Area</label>
+                                        <input
+                                            type="text"
+                                            value={locationQuery}
+                                            onChange={(e) => {
+                                                setLocationQuery(e.target.value);
+                                                setShowPlaceSuggestions(true);
+                                            }}
+                                            onFocus={() => setShowPlaceSuggestions(true)}
+                                            disabled={!selectedDistrict}
+                                            placeholder={selectedDistrict ? "Type to search places..." : "Select district first"}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                        />
+                                        {showPlaceSuggestions && selectedDistrict && filteredPlaces.length > 0 && (
+                                            <div className="absolute z-[1000] w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-40 overflow-y-auto">
+                                                {filteredPlaces.map((place, index) => (
+                                                    <button
+                                                        key={index}
+                                                        type="button"
+                                                        onClick={() => handlePlaceSelect(place)}
+                                                        className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm"
+                                                    >
+                                                        {place}
+                                                    </button>
+                                                ))}
                                             </div>
-                                            <p className="text-xs text-gray-500 mt-1">
-                                                Coordinates: {markerPosition[0].toFixed(4)}, {markerPosition[1].toFixed(4)}
-                                            </p>
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
                                 </div>
 
-                                {/* Footer with buttons */}
-                                <div className="border-t border-gray-200 pt-4 mt-4 flex justify-end">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsEditModalOpen(false)}
-                                        className="mr-3 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={isSubmitting}
-                                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 disabled:opacity-50"
-                                    >
-                                        {isSubmitting ? 'Saving...' : 'Save Changes'}
-                                    </button>
-                                </div>
-                            </form>
+                                {/* Map */}
+                                {selectedDistrict && (
+                                    <div className="mt-3">
+                                        <label className="block text-xs text-gray-500 mb-1">Pin your location on map</label>
+                                        <div className="h-64 rounded-md overflow-hidden border border-gray-300" style={{ minHeight: '256px' }}>
+                                            <MapContainer
+                                                center={mapCenter}
+                                                zoom={13}
+                                                scrollWheelZoom={false}
+                                                style={{ height: '256px', width: '100%' }}
+                                            >
+                                                <TileLayer
+                                                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                                />
+                                                <Marker position={markerPosition}>
+                                                    <Popup>
+                                                        {selectedPlace || 'Selected Location'}
+                                                    </Popup>
+                                                </Marker>
+                                                <MapUpdater center={mapCenter} />
+                                            </MapContainer>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            Coordinates: {markerPosition[0].toFixed(4)}, {markerPosition[1].toFixed(4)}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Footer with buttons */}
+                            <div className="border-t border-gray-200 pt-4 mt-4 flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditModalOpen(false)}
+                                    className="mr-3 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 disabled:opacity-50"
+                                >
+                                    {isSubmitting ? 'Saving...' : 'Save Changes'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
@@ -930,7 +929,7 @@ const Dashboard = () => {
             {/* Stats Section */}
             {currentUser.role !== 'citizen' && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-2">
-                    <div 
+                    <div
                         onClick={() => setStatusFilter('')}
                         className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === '' ? 'border-blue-500 bg-blue-50' : 'border-gray-100'}`}
                     >
@@ -942,7 +941,7 @@ const Dashboard = () => {
                             <FileText className="w-5 h-5" />
                         </div>
                     </div>
-                    <div 
+                    <div
                         onClick={() => setStatusFilter('Reported')}
                         className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'Reported' ? 'border-red-500 bg-red-50' : 'border-gray-100'}`}
                     >
@@ -954,7 +953,7 @@ const Dashboard = () => {
                             <AlertTriangle className="w-5 h-5" />
                         </div>
                     </div>
-                    <div 
+                    <div
                         onClick={() => setStatusFilter('In Progress')}
                         className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'In Progress' ? 'border-yellow-500 bg-yellow-50' : 'border-gray-100'}`}
                     >
@@ -966,7 +965,7 @@ const Dashboard = () => {
                             <Activity className="w-5 h-5" />
                         </div>
                     </div>
-                    <div 
+                    <div
                         onClick={() => setStatusFilter('Resolved')}
                         className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'Resolved' ? 'border-green-500 bg-green-50' : 'border-gray-100'}`}
                     >
@@ -997,7 +996,7 @@ const Dashboard = () => {
                     {statusFilter && (
                         <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100 text-blue-800 rounded-md text-sm">
                             <span className="font-medium">Status: {statusFilter}</span>
-                            <button 
+                            <button
                                 onClick={() => setStatusFilter('')}
                                 className="hover:text-blue-600"
                             >
@@ -1025,171 +1024,166 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* Citizen Dashboard Tabs */}
-            {currentUser.role === 'citizen' && (
-                <div className="flex flex-wrap gap-4 mb-8 bg-white p-2 rounded-xl shadow-sm border border-gray-100">
-                    <button
-                        onClick={() => setActiveTab('emergency')}
-                        className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-bold transition-all duration-300 ${
-                            activeTab === 'emergency'
-                                ? 'bg-red-600 text-white shadow-lg shadow-red-200 translate-y-[-2px]'
-                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                        }`}
-                    >
-                        <AlertOctagon className={`w-5 h-5 ${activeTab === 'emergency' ? 'animate-pulse' : ''}`} />
-                        Emergency Cases
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('normal')}
-                        className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-bold transition-all duration-300 ${
-                            activeTab === 'normal'
-                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 translate-y-[-2px]'
-                                : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                        }`}
-                    >
-                        <Shield className="w-5 h-5" />
-                        Normal Cases
-                    </button>
-                </div>
-            )}
+            {/* Dashboard Tabs for all roles */}
+            <div className="flex flex-wrap gap-4 mb-8 bg-white p-2 rounded-xl shadow-sm border border-gray-100">
+                <button
+                    onClick={() => setActiveTab('emergency')}
+                    className={`flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-bold transition-all duration-300 ${activeTab === 'emergency'
+                        ? 'bg-red-600 text-white shadow-lg shadow-red-200 translate-y-[-2px]'
+                        : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
+                    }`}
+                >
+                    <AlertOctagon className={`w-6 h-6 ${activeTab === 'emergency' ? 'animate-pulse' : ''}`} />
+                    <span className="text-lg">Emergency Cases</span>
+                </button>
+                <button
+                    onClick={() => setActiveTab('normal')}
+                    className={`flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-bold transition-all duration-300 ${activeTab === 'normal'
+                        ? 'bg-white text-gray-800 border-2 border-gray-200 shadow-md translate-y-[-2px]'
+                        : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
+                    }`}
+                >
+                    <Shield className="w-6 h-6" />
+                    <span className="text-lg">Normal Cases</span>
+                </button>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {sortedFilteredIncidents
                     .filter(incident => {
-                        if (currentUser.role !== 'citizen' || searchTerm || statusFilter) return true;
                         return activeTab === 'emergency' ? incident.isEmergency : !incident.isEmergency;
                     })
                     .map((incident) => (
-                    <div
-                        key={incident._id}
-                        onClick={() => {
-                            // Check if current user is the assigned authority
-                            const isAssignedAuthority = currentUser.role === 'authority' && 
-                                incident.assignedAuthority?._id === currentUser._id;
-                            
-                            // Check if current user was called for assistance
-                            // eslint-disable-next-line no-unused-vars
-                            const isCalledAuthority = currentUser.role === 'authority' && 
-                                incident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id);
-                            
-                            // For assigned authorities, navigate to workflow page if incident is in workflow states
-                            if (isAssignedAuthority && 
-                                ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status)) {
-                                navigate(`/incident/${incident._id}/workflow`);
-                            } else {
-                                // For called authorities or others, just show the details modal
-                                setSelectedIncident(incident);
-                                if (currentUser.role === 'admin') {
-                                    fetchNearbyAuthorities(incident._id);
-                                }
-                            }
-                        }}
-                        className="bg-white rounded-lg shadow-md hover:shadow-lg transition-transform transform hover:-translate-y-1 cursor-pointer overflow-hidden border border-transparent hover:border-blue-200"
-                    >
-                        <div className="p-6">
-                            <div className="flex justify-between items-start mb-4">
-                                <div className="flex flex-col gap-1">
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
-                                        {incident.type}
-                                    </span>
-                                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                        {incident.targetDepartment || 'General'} Dept
-                                    </span>
-                                </div>
-                                <div className="flex flex-col items-end gap-1">
-                                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${statusColors[incident.status]}`}>
-                                        {incident.status}
-                                    </span>
-                                    {['Reported', 'Assigned'].includes(incident.status) && (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white animate-pulse">
-                                            NEW
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                            <p className="text-gray-600 mb-4 line-clamp-3">{incident.description}</p>
+                        <div
+                            key={incident._id}
+                            onClick={() => {
+                                // Check if current user is the assigned authority
+                                const isAssignedAuthority = currentUser.role === 'authority' &&
+                                    incident.assignedAuthority?._id === currentUser._id;
 
-                            <div className="space-y-2 text-sm text-gray-500">
-                                <div className="flex items-center">
-                                    <MapPin className="h-4 w-4 mr-2" />
-                                    Lat: {incident.location.lat.toFixed(4)}, Lng: {incident.location.lng.toFixed(4)}
-                                </div>
-                                <div className="flex items-center">
-                                    <UserCircle className="h-4 w-4 mr-2" />
-                                    <span className="text-gray-600">Reporter:</span>
-                                    <span className="ml-1 font-medium text-gray-800">{incident.reporter?.name || 'Unknown'}</span>
-                                </div>
-                                <div className="flex items-center">
-                                    <Clock className="h-4 w-4 mr-2 text-blue-500" />
-                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs font-medium">
-                                        {new Date(incident.createdAt).toLocaleString()}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between p-2 mt-2 bg-gray-50 rounded">
-                                    <div className="flex items-center">
-                                        <UserCircle className="h-4 w-4 mr-2 text-gray-400" />
-                                        {currentUser.role === 'authority' && incident.calledAuthorities?.some(
-                                            ca => ca.authority?._id === currentUser._id
-                                        ) && incident.assignedAuthority?._id !== currentUser._id ? (
-                                            (() => {
-                                                const myAssistance = incident.calledAuthorities.find(
-                                                    ca => ca.authority?._id === currentUser._id
-                                                );
-                                                return (
-                                                    <>
-                                                        <span className="font-medium text-gray-700">Called for Assistance</span>
-                                                        {myAssistance?.status === 'pending' && (
-                                                            <span className="ml-1 text-xs text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">Pending</span>
-                                                        )}
-                                                        {myAssistance?.status === 'accepted' && (
-                                                            <span className="ml-1 text-xs text-green-600 bg-green-100 px-2 py-0.5 rounded">Accepted</span>
-                                                        )}
-                                                        {myAssistance?.status === 'rejected' && (
-                                                            <span className="ml-1 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded">Rejected</span>
-                                                        )}
-                                                    </>
-                                                );
-                                            })()
-                                        ) : (
-                                            <>
-                                                <span className="font-medium text-gray-700">Assigned To:</span>
-                                                <span className="ml-1">{incident.assignedAuthority ? incident.assignedAuthority.name : 'Unassigned'}</span>
-                                            </>
+                                // Check if current user was called for assistance
+                                // eslint-disable-next-line no-unused-vars
+                                const isCalledAuthority = currentUser.role === 'authority' &&
+                                    incident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id);
+
+                                // For assigned authorities, navigate to workflow page if incident is in workflow states
+                                if (isAssignedAuthority &&
+                                    ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status)) {
+                                    navigate(`/incident/${incident._id}/workflow`);
+                                } else {
+                                    // For called authorities or others, just show the details modal
+                                    setSelectedIncident(incident);
+                                    if (currentUser.role === 'admin') {
+                                        fetchNearbyAuthorities(incident._id);
+                                    }
+                                }
+                            }}
+                            className="bg-white rounded-lg shadow-md hover:shadow-lg transition-transform transform hover:-translate-y-1 cursor-pointer overflow-hidden border border-transparent hover:border-blue-200"
+                        >
+                            <div className="p-6">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div className="flex flex-col gap-1">
+                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                                            {incident.type}
+                                        </span>
+                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                            {incident.targetDepartment || 'General'} Dept
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-col items-end gap-1">
+                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${statusColors[incident.status]}`}>
+                                            {incident.status}
+                                        </span>
+                                        {['Reported', 'Assigned'].includes(incident.status) && (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white animate-pulse">
+                                                NEW
+                                            </span>
                                         )}
                                     </div>
-                                    {/* Show workflow indicator for authorities */}
-                                    {currentUser.role === 'authority' && 
-                                     ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
-                                     incident.assignedAuthority?._id === currentUser._id && (
-                                        <span className="text-blue-600 text-xs font-medium flex items-center bg-blue-50 px-2 py-1 rounded">
-                                            Continue Workflow
-                                            <ArrowRight className="w-3 h-3 ml-1" />
+                                </div>
+                                <p className="text-gray-600 mb-4 line-clamp-3">{incident.description}</p>
+
+                                <div className="space-y-2 text-sm text-gray-500">
+                                    <div className="flex items-center">
+                                        <MapPin className="h-4 w-4 mr-2" />
+                                        Lat: {incident.location.lat.toFixed(4)}, Lng: {incident.location.lng.toFixed(4)}
+                                    </div>
+                                    <div className="flex items-center">
+                                        <UserCircle className="h-4 w-4 mr-2" />
+                                        <span className="text-gray-600">Reporter:</span>
+                                        <span className="ml-1 font-medium text-gray-800">{incident.reporter?.name || 'Unknown'}</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <Clock className="h-4 w-4 mr-2 text-blue-500" />
+                                        <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs font-medium">
+                                            {new Date(incident.createdAt).toLocaleString()}
                                         </span>
-                                    )}
-                                    {/* Show accept/reject prompt for newly assigned authority */}
-                                    {currentUser.role === 'authority' && 
-                                     incident.status === 'Assigned' &&
-                                     incident.assignedAuthority?._id === currentUser._id && (
-                                        <span className="text-orange-600 text-xs font-medium flex items-center bg-orange-50 px-2 py-1 rounded">
-                                            Tap to Accept / Reject
-                                        </span>
-                                    )}
-                                    {/* Show view workflow for accepted assisting authorities */}
-                                    {currentUser.role === 'authority' && 
-                                     ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
-                                     incident.calledAuthorities?.some(ca => 
-                                        ca.authority?._id === currentUser._id && ca.status === 'accepted'
-                                     ) && (
-                                        <span className="text-green-600 text-xs font-medium flex items-center bg-green-50 px-2 py-1 rounded">
-                                            View Workflow
-                                            <ArrowRight className="w-3 h-3 ml-1" />
-                                        </span>
-                                    )}
+                                    </div>
+                                    <div className="flex items-center justify-between p-2 mt-2 bg-gray-50 rounded">
+                                        <div className="flex items-center">
+                                            <UserCircle className="h-4 w-4 mr-2 text-gray-400" />
+                                            {currentUser.role === 'authority' && incident.calledAuthorities?.some(
+                                                ca => ca.authority?._id === currentUser._id
+                                            ) && incident.assignedAuthority?._id !== currentUser._id ? (
+                                                (() => {
+                                                    const myAssistance = incident.calledAuthorities.find(
+                                                        ca => ca.authority?._id === currentUser._id
+                                                    );
+                                                    return (
+                                                        <>
+                                                            <span className="font-medium text-gray-700">Called for Assistance</span>
+                                                            {myAssistance?.status === 'pending' && (
+                                                                <span className="ml-1 text-xs text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">Pending</span>
+                                                            )}
+                                                            {myAssistance?.status === 'accepted' && (
+                                                                <span className="ml-1 text-xs text-green-600 bg-green-100 px-2 py-0.5 rounded">Accepted</span>
+                                                            )}
+                                                            {myAssistance?.status === 'rejected' && (
+                                                                <span className="ml-1 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded">Rejected</span>
+                                                            )}
+                                                        </>
+                                                    );
+                                                })()
+                                            ) : (
+                                                <>
+                                                    <span className="font-medium text-gray-700">Assigned To:</span>
+                                                    <span className="ml-1">{incident.assignedAuthority ? incident.assignedAuthority.name : 'Unassigned'}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        {/* Show workflow indicator for authorities */}
+                                        {currentUser.role === 'authority' &&
+                                            ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
+                                            incident.assignedAuthority?._id === currentUser._id && (
+                                                <span className="text-blue-600 text-xs font-medium flex items-center bg-blue-50 px-2 py-1 rounded">
+                                                    Continue Workflow
+                                                    <ArrowRight className="w-3 h-3 ml-1" />
+                                                </span>
+                                            )}
+                                        {/* Show accept/reject prompt for newly assigned authority */}
+                                        {currentUser.role === 'authority' &&
+                                            incident.status === 'Assigned' &&
+                                            incident.assignedAuthority?._id === currentUser._id && (
+                                                <span className="text-orange-600 text-xs font-medium flex items-center bg-orange-50 px-2 py-1 rounded">
+                                                    Tap to Accept / Reject
+                                                </span>
+                                            )}
+                                        {/* Show view workflow for accepted assisting authorities */}
+                                        {currentUser.role === 'authority' &&
+                                            ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
+                                            incident.calledAuthorities?.some(ca =>
+                                                ca.authority?._id === currentUser._id && ca.status === 'accepted'
+                                            ) && (
+                                                <span className="text-green-600 text-xs font-medium flex items-center bg-green-50 px-2 py-1 rounded">
+                                                    View Workflow
+                                                    <ArrowRight className="w-3 h-3 ml-1" />
+                                                </span>
+                                            )}
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                ))}
+                    ))}
             </div>
 
             {/* Incident Details Modal */}
@@ -1288,7 +1282,7 @@ const Dashboard = () => {
                                                     <Navigation className="w-4 h-4 mr-2" />
                                                     Location
                                                 </h3>
-                                                <a 
+                                                <a
                                                     href={`https://www.google.com/maps?q=${selectedIncident.location.lat},${selectedIncident.location.lng}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
@@ -1303,7 +1297,7 @@ const Dashboard = () => {
                                             {selectedIncident.place || selectedIncident.district ? (
                                                 <>
                                                     <div className="text-lg font-bold text-gray-900">
-                                                        {selectedIncident.place && selectedIncident.district 
+                                                        {selectedIncident.place && selectedIncident.district
                                                             ? `${selectedIncident.place}, ${selectedIncident.district}`
                                                             : selectedIncident.place || selectedIncident.district
                                                         }
@@ -1343,7 +1337,7 @@ const Dashboard = () => {
                                                     <Shield className="w-4 h-4 mr-2" />
                                                     Assign to Department Authority
                                                 </h3>
-                                                
+
                                                 <div className="mb-3">
                                                     <span className="text-xs font-medium text-blue-600 uppercase tracking-wide">
                                                         Target Department
@@ -1378,21 +1372,21 @@ const Dashboard = () => {
                                                                 <option value="">-- Select Authority --</option>
                                                                 {nearbyAuthorities.length > 0 ? (
                                                                     nearbyAuthorities.map((auth, index) => (
-                                                                        <option 
-                                                                            key={auth._id} 
+                                                                        <option
+                                                                            key={auth._id}
                                                                             value={auth._id}
                                                                             disabled={!auth.isAvailable}
                                                                             className={auth.isAvailable ? '' : 'text-gray-400'}
                                                                         >
-                                                                            {index + 1}. {auth.name} 
+                                                                            {index + 1}. {auth.name}
                                                                             {auth.distance !== null ? `(${auth.distance} km)` : ''}
                                                                             {auth.isAvailable ? ' - Available' : ` - Busy (${auth.activeIncidentsCount} active)`}
                                                                         </option>
                                                                     ))
                                                                 ) : (
                                                                     authorities
-                                                                        .filter(auth => 
-                                                                            selectedIncident.targetDepartment === 'General' || 
+                                                                        .filter(auth =>
+                                                                            selectedIncident.targetDepartment === 'General' ||
                                                                             auth.department === selectedIncident.targetDepartment
                                                                         )
                                                                         .map(auth => (
@@ -1405,7 +1399,7 @@ const Dashboard = () => {
                                                         )}
                                                     </div>
                                                 )}
-                                                
+
                                                 {/* Legend - only show when assignment is possible */}
                                                 {nearbyAuthorities.length > 0 && !(['In Progress', 'Visit Place', 'Report Submitted', 'Resolved'].includes(selectedIncident.status)) && (
                                                     <div className="flex gap-4 text-xs mt-2 mb-2">
@@ -1419,7 +1413,7 @@ const Dashboard = () => {
                                                         </div>
                                                     </div>
                                                 )}
-                                                
+
                                                 {nearbyAuthorities.length === 0 && !loadingNearby && !(['In Progress', 'Visit Place', 'Report Submitted', 'Resolved'].includes(selectedIncident.status)) && (
                                                     <div className="text-xs text-red-600 bg-red-50 p-2 rounded mt-2">
                                                         No verified authorities available in this department.
@@ -1449,11 +1443,10 @@ const Dashboard = () => {
                                                                 {[1, 2, 3, 4, 5].map((star) => (
                                                                     <Star
                                                                         key={star}
-                                                                        className={`w-6 h-6 ${
-                                                                            star <= selectedIncident.authorityRating.rating
+                                                                        className={`w-6 h-6 ${star <= selectedIncident.authorityRating.rating
                                                                                 ? 'fill-yellow-400 text-yellow-400'
                                                                                 : 'fill-gray-300 text-gray-300'
-                                                                        }`}
+                                                                            }`}
                                                                     />
                                                                 ))}
                                                             </div>
@@ -1475,66 +1468,64 @@ const Dashboard = () => {
                                         )}
 
                                         {/* Citizen Rating Section - Show when incident is resolved and not yet rated */}
-                                        {currentUser.role === 'citizen' && selectedIncident.status === 'Resolved' && 
-                                         selectedIncident.assignedAuthority && 
-                                         (!selectedIncident.authorityRating || !selectedIncident.authorityRating.rating) && (
-                                            <div className="border border-blue-200 p-4 rounded-lg bg-blue-50">
-                                                <h3 className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
-                                                    <Star className="w-4 h-4" />
-                                                    Rate Authority Performance
-                                                </h3>
-                                                <p className="text-xs text-blue-700 mb-3">
-                                                    Your feedback helps improve our emergency response system. Please rate the authority who handled your incident.
-                                                </p>
-                                                <div className="space-y-3">
-                                                    <div className="flex items-center gap-4">
-                                                        <span className="text-sm text-blue-800 font-medium">Rating:</span>
-                                                        <div className="flex gap-1">
-                                                            {[1, 2, 3, 4, 5].map((star) => (
+                                        {currentUser.role === 'citizen' && selectedIncident.status === 'Resolved' &&
+                                            selectedIncident.assignedAuthority &&
+                                            (!selectedIncident.authorityRating || !selectedIncident.authorityRating.rating) && (
+                                                <div className="border border-blue-200 p-4 rounded-lg bg-blue-50">
+                                                    <h3 className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
+                                                        <Star className="w-4 h-4" />
+                                                        Rate Authority Performance
+                                                    </h3>
+                                                    <p className="text-xs text-blue-700 mb-3">
+                                                        Your feedback helps improve our emergency response system. Please rate the authority who handled your incident.
+                                                    </p>
+                                                    <div className="space-y-3">
+                                                        <div className="flex items-center gap-4">
+                                                            <span className="text-sm text-blue-800 font-medium">Rating:</span>
+                                                            <div className="flex gap-1">
+                                                                {[1, 2, 3, 4, 5].map((star) => (
+                                                                    <button
+                                                                        key={star}
+                                                                        type="button"
+                                                                        onClick={() => setRating(star)}
+                                                                        className={`transition-all hover:scale-110 ${star <= rating
+                                                                                ? 'text-yellow-400'
+                                                                                : 'text-gray-300'
+                                                                            }`}
+                                                                        onMouseEnter={() => setHover(star)}
+                                                                        onMouseLeave={() => setHover(0)}
+                                                                    >
+                                                                        <Star
+                                                                            className={`w-8 h-8 ${star <= (hover || rating)
+                                                                                    ? 'fill-yellow-400'
+                                                                                    : 'fill-gray-300'
+                                                                                }`}
+                                                                        />
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        {rating > 0 && (
+                                                            <div className="mt-3">
+                                                                <textarea
+                                                                    placeholder="Add a comment (optional)..."
+                                                                    value={ratingComment}
+                                                                    onChange={(e) => setRatingComment(e.target.value)}
+                                                                    className="w-full border border-blue-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                                    rows="2"
+                                                                />
                                                                 <button
-                                                                    key={star}
-                                                                    type="button"
-                                                                    onClick={() => setRating(star)}
-                                                                    className={`transition-all hover:scale-110 ${
-                                                                        star <= rating
-                                                                            ? 'text-yellow-400'
-                                                                            : 'text-gray-300'
-                                                                    }`}
-                                                                    onMouseEnter={() => setHover(star)}
-                                                                    onMouseLeave={() => setHover(0)}
+                                                                    onClick={() => handleRateAuthority(rating)}
+                                                                    disabled={isRating}
+                                                                    className="mt-2 w-full bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
                                                                 >
-                                                                    <Star 
-                                                                        className={`w-8 h-8 ${
-                                                                            star <= (hover || rating)
-                                                                                ? 'fill-yellow-400'
-                                                                                : 'fill-gray-300'
-                                                                        }`}
-                                                                    />
+                                                                    {isRating ? 'Submitting Rating...' : `Submit ${rating}-Star Rating`}
                                                                 </button>
-                                                            ))}
-                                                        </div>
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                    {rating > 0 && (
-                                                        <div className="mt-3">
-                                                            <textarea
-                                                                placeholder="Add a comment (optional)..."
-                                                                value={ratingComment}
-                                                                onChange={(e) => setRatingComment(e.target.value)}
-                                                                className="w-full border border-blue-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                                rows="2"
-                                                            />
-                                                            <button
-                                                                onClick={() => handleRateAuthority(rating)}
-                                                                disabled={isRating}
-                                                                className="mt-2 w-full bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                                                            >
-                                                                {isRating ? 'Submitting Rating...' : `Submit ${rating}-Star Rating`}
-                                                            </button>
-                                                        </div>
-                                                    )}
                                                 </div>
-                                            </div>
-                                        )}
+                                            )}
 
                                         {/* Show existing rating if already rated by citizen */}
                                         {currentUser.role === 'citizen' && selectedIncident.authorityRating?.rating && (
@@ -1548,11 +1539,10 @@ const Dashboard = () => {
                                                         {[1, 2, 3, 4, 5].map((star) => (
                                                             <Star
                                                                 key={star}
-                                                                className={`w-6 h-6 ${
-                                                                    star <= selectedIncident.authorityRating.rating
+                                                                className={`w-6 h-6 ${star <= selectedIncident.authorityRating.rating
                                                                         ? 'fill-yellow-400 text-yellow-400'
                                                                         : 'fill-gray-300 text-gray-300'
-                                                                }`}
+                                                                    }`}
                                                             />
                                                         ))}
                                                     </div>
@@ -1572,23 +1562,23 @@ const Dashboard = () => {
                                         )}
 
                                         {/* Reporter Info */}
-                                        
-                                        {currentUser.role === 'citizen' && 
-                                         !selectedIncident.isEmergency && 
-                                         !['Resolved', 'Revoked'].includes(selectedIncident.status) && (
-                                            <div className="border-t border-gray-200 pt-4 mt-6">
-                                                <button
-                                                    onClick={() => setShowRevokeModal(true)}
-                                                    className="w-full bg-gray-50 text-gray-600 px-4 py-2 rounded-md font-medium hover:bg-red-50 hover:text-red-700 transition-all flex items-center justify-center gap-2 border border-gray-200"
-                                                >
-                                                    <X className="w-4 h-4" />
-                                                    Revoke This Incident
-                                                </button>
-                                                <p className="text-xs text-gray-500 mt-2 text-center">
-                                                    Only normal cases can be revoked. Revoking will stop all authority actions.
-                                                </p>
-                                            </div>
-                                        )}
+
+                                        {currentUser.role === 'citizen' &&
+                                            !selectedIncident.isEmergency &&
+                                            !['Resolved', 'Revoked'].includes(selectedIncident.status) && (
+                                                <div className="border-t border-gray-200 pt-4 mt-6">
+                                                    <button
+                                                        onClick={() => setShowRevokeModal(true)}
+                                                        className="w-full bg-gray-50 text-gray-600 px-4 py-2 rounded-md font-medium hover:bg-red-50 hover:text-red-700 transition-all flex items-center justify-center gap-2 border border-gray-200"
+                                                    >
+                                                        <X className="w-4 h-4" />
+                                                        Revoke This Incident
+                                                    </button>
+                                                    <p className="text-xs text-gray-500 mt-2 text-center">
+                                                        Only normal cases can be revoked. Revoking will stop all authority actions.
+                                                    </p>
+                                                </div>
+                                            )}
 
                                         {selectedIncident.status === 'Revoked' && selectedIncident.revocationReason && (
                                             <div className="border-t border-gray-200 pt-4 mt-6">
@@ -1650,145 +1640,145 @@ const Dashboard = () => {
                                 )}
 
                                 {/* Called Authority Response Section */}
-                                {currentUser.role === 'authority' && 
-                                 selectedIncident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id) &&
-                                 selectedIncident.assignedAuthority?._id !== currentUser._id && (
-                                    <div className="border-t border-gray-200 pt-4 mt-6">
-                                        {(() => {
-                                            const myAssistance = selectedIncident.calledAuthorities.find(
-                                                ca => ca.authority?._id === currentUser._id
-                                            );
-                                            
-                                            if (myAssistance?.status === 'pending') {
-                                                return (
-                                                    <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                                                        <h3 className="text-lg font-medium text-indigo-900 mb-2 flex items-center">
-                                                            <UserCircle className="w-5 h-5 mr-2" />
-                                                            Assistance Request
-                                                        </h3>
-                                                        <p className="text-indigo-700 text-sm mb-4">
-                                                            You have been called to assist with this incident by {selectedIncident.assignedAuthority?.name}. 
-                                                            Please accept or reject this request.
-                                                        </p>
-                                                        <div className="flex gap-3">
-                                                            <button
-                                                                onClick={() => handleAssistanceResponse('accepted')}
-                                                                disabled={isResponding}
-                                                                className="flex-1 bg-green-600 text-white px-4 py-2 rounded-md font-medium hover:bg-green-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
-                                                            >
-                                                                {isResponding && assistanceResponse === 'accept' ? (
-                                                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                                                ) : (
-                                                                    <CheckCircle className="w-4 h-4" />
-                                                                )}
-                                                                Accept
-                                                            </button>
-                                                            <button
-                                                                onClick={() => setShowRejectionModal(true)}
-                                                                disabled={isResponding}
-                                                                className="flex-1 bg-red-600 text-white px-4 py-2 rounded-md font-medium hover:bg-red-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
-                                                            >
-                                                                <X className="w-4 h-4" />
-                                                                Reject
-                                                            </button>
-                                                        </div>
-                                                    </div>
+                                {currentUser.role === 'authority' &&
+                                    selectedIncident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id) &&
+                                    selectedIncident.assignedAuthority?._id !== currentUser._id && (
+                                        <div className="border-t border-gray-200 pt-4 mt-6">
+                                            {(() => {
+                                                const myAssistance = selectedIncident.calledAuthorities.find(
+                                                    ca => ca.authority?._id === currentUser._id
                                                 );
-                                            } else if (myAssistance?.status === 'accepted') {
-                                                return (
-                                                    <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                                                        <h3 className="text-lg font-medium text-green-900 mb-2 flex items-center">
-                                                            <CheckCircle className="w-5 h-5 mr-2" />
-                                                            Assistance Accepted
-                                                        </h3>
-                                                        <p className="text-green-700 text-sm mb-3">
-                                                            You have accepted to assist with this incident by {selectedIncident.assignedAuthority?.name}.
-                                                        </p>
-                                                        <div className="flex gap-3">
-                                                            {selectedIncident.assignedAuthority?.phoneNumber && (
-                                                                <a 
-                                                                    href={`tel:${selectedIncident.assignedAuthority.phoneNumber}`}
-                                                                    className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
-                                                                >
-                                                                    <Phone className="w-4 h-4 mr-2" />
-                                                                    Call Assigned Authority
-                                                                </a>
-                                                            )}
-                                                            {['In Progress', 'Visit Place', 'Report Submitted'].includes(selectedIncident.status) && (
-                                                                <button
-                                                                    onClick={() => {
-                                                                        setSelectedIncident(null);
-                                                                        navigate(`/incident/${selectedIncident._id}/workflow`);
-                                                                    }}
-                                                                    className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
-                                                                >
-                                                                    <ArrowRight className="w-4 h-4 mr-2" />
-                                                                    View Workflow
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            } else if (myAssistance?.status === 'rejected') {
-                                                return (
-                                                    <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                                                        <h3 className="text-lg font-medium text-red-900 mb-2 flex items-center">
-                                                            <X className="w-5 h-5 mr-2" />
-                                                            Assistance Rejected
-                                                        </h3>
-                                                        <p className="text-red-700 text-sm">
-                                                            You have rejected this assistance request.
-                                                        </p>
-                                                        {myAssistance.rejectionReason && (
-                                                            <p className="text-xs text-red-600 mt-2">
-                                                                Reason: {myAssistance.rejectionReason}
+
+                                                if (myAssistance?.status === 'pending') {
+                                                    return (
+                                                        <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                                                            <h3 className="text-lg font-medium text-indigo-900 mb-2 flex items-center">
+                                                                <UserCircle className="w-5 h-5 mr-2" />
+                                                                Assistance Request
+                                                            </h3>
+                                                            <p className="text-indigo-700 text-sm mb-4">
+                                                                You have been called to assist with this incident by {selectedIncident.assignedAuthority?.name}.
+                                                                Please accept or reject this request.
                                                             </p>
-                                                        )}
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        })()}
-                                    </div>
-                                )}
+                                                            <div className="flex gap-3">
+                                                                <button
+                                                                    onClick={() => handleAssistanceResponse('accepted')}
+                                                                    disabled={isResponding}
+                                                                    className="flex-1 bg-green-600 text-white px-4 py-2 rounded-md font-medium hover:bg-green-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                                                                >
+                                                                    {isResponding && assistanceResponse === 'accept' ? (
+                                                                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                                                    ) : (
+                                                                        <CheckCircle className="w-4 h-4" />
+                                                                    )}
+                                                                    Accept
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => setShowRejectionModal(true)}
+                                                                    disabled={isResponding}
+                                                                    className="flex-1 bg-red-600 text-white px-4 py-2 rounded-md font-medium hover:bg-red-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                                                                >
+                                                                    <X className="w-4 h-4" />
+                                                                    Reject
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                } else if (myAssistance?.status === 'accepted') {
+                                                    return (
+                                                        <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+                                                            <h3 className="text-lg font-medium text-green-900 mb-2 flex items-center">
+                                                                <CheckCircle className="w-5 h-5 mr-2" />
+                                                                Assistance Accepted
+                                                            </h3>
+                                                            <p className="text-green-700 text-sm mb-3">
+                                                                You have accepted to assist with this incident by {selectedIncident.assignedAuthority?.name}.
+                                                            </p>
+                                                            <div className="flex gap-3">
+                                                                {selectedIncident.assignedAuthority?.phoneNumber && (
+                                                                    <a
+                                                                        href={`tel:${selectedIncident.assignedAuthority.phoneNumber}`}
+                                                                        className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
+                                                                    >
+                                                                        <Phone className="w-4 h-4 mr-2" />
+                                                                        Call Assigned Authority
+                                                                    </a>
+                                                                )}
+                                                                {['In Progress', 'Visit Place', 'Report Submitted'].includes(selectedIncident.status) && (
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            setSelectedIncident(null);
+                                                                            navigate(`/incident/${selectedIncident._id}/workflow`);
+                                                                        }}
+                                                                        className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
+                                                                    >
+                                                                        <ArrowRight className="w-4 h-4 mr-2" />
+                                                                        View Workflow
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                } else if (myAssistance?.status === 'rejected') {
+                                                    return (
+                                                        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                                                            <h3 className="text-lg font-medium text-red-900 mb-2 flex items-center">
+                                                                <X className="w-5 h-5 mr-2" />
+                                                                Assistance Rejected
+                                                            </h3>
+                                                            <p className="text-red-700 text-sm">
+                                                                You have rejected this assistance request.
+                                                            </p>
+                                                            {myAssistance.rejectionReason && (
+                                                                <p className="text-xs text-red-600 mt-2">
+                                                                    Reason: {myAssistance.rejectionReason}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            })()}
+                                        </div>
+                                    )}
 
                                 {/* Authority Status Update Actions - Only for assigned authority */}
-                                {currentUser.role === 'authority' && 
-                                 selectedIncident.assignedAuthority?._id === currentUser._id &&
-                                 !['Resolved', 'Report Submitted'].includes(selectedIncident.status) && (
-                                    <div className="border-t border-gray-200 pt-4 mt-6">
-                                        <h3 className="text-lg font-medium text-gray-900 mb-4">Update Incident Status</h3>
-                                        <div className="flex gap-4 flex-wrap">
-                                            {['Reported', 'Assigned'].includes(selectedIncident.status) && (
-                                                <>
+                                {currentUser.role === 'authority' &&
+                                    selectedIncident.assignedAuthority?._id === currentUser._id &&
+                                    !['Resolved', 'Report Submitted'].includes(selectedIncident.status) && (
+                                        <div className="border-t border-gray-200 pt-4 mt-6">
+                                            <h3 className="text-lg font-medium text-gray-900 mb-4">Update Incident Status</h3>
+                                            <div className="flex gap-4 flex-wrap">
+                                                {['Reported', 'Assigned'].includes(selectedIncident.status) && (
+                                                    <>
+                                                        <button
+                                                            onClick={() => handleStatusUpdate(selectedIncident._id, 'In Progress')}
+                                                            className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded-md font-medium hover:bg-yellow-600 transition-colors shadow-sm"
+                                                        >
+                                                            Accept & Start Investigation
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setShowRejectionModal(true)}
+                                                            className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md font-medium hover:bg-red-600 transition-colors shadow-sm"
+                                                        >
+                                                            Reject Incident
+                                                        </button>
+                                                    </>
+                                                )}
+                                                {['In Progress', 'Visit Place'].includes(selectedIncident.status) && (
                                                     <button
-                                                        onClick={() => handleStatusUpdate(selectedIncident._id, 'In Progress')}
-                                                        className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded-md font-medium hover:bg-yellow-600 transition-colors shadow-sm"
+                                                        onClick={() => {
+                                                            setSelectedIncident(null);
+                                                            navigate(`/incident/${selectedIncident._id}/workflow`);
+                                                        }}
+                                                        className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
                                                     >
-                                                        Accept & Start Investigation
+                                                        <ArrowRight className="h-5 w-5" /> Open Workflow
                                                     </button>
-                                                    <button
-                                                        onClick={() => setShowRejectionModal(true)}
-                                                        className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md font-medium hover:bg-red-600 transition-colors shadow-sm"
-                                                    >
-                                                        Reject Incident
-                                                    </button>
-                                                </>
-                                            )}
-                                            {['In Progress', 'Visit Place'].includes(selectedIncident.status) && (
-                                                <button
-                                                    onClick={() => {
-                                                        setSelectedIncident(null);
-                                                        navigate(`/incident/${selectedIncident._id}/workflow`);
-                                                    }}
-                                                    className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
-                                                >
-                                                    <ArrowRight className="h-5 w-5" /> Open Workflow
-                                                </button>
-                                            )}
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
 
                                 {/* Show rejection history if incident was previously rejected */}
                                 {selectedIncident.rejectionReason && (
@@ -1811,66 +1801,66 @@ const Dashboard = () => {
                                 )}
 
                                 {/* Final Resolution Report - Admin and Authority View */}
-                                {(selectedIncident.status === 'Report Submitted' || selectedIncident.status === 'Resolved') && 
-                                 selectedIncident.finalResolutionReport && (
-                                    <div className="border-t border-gray-200 pt-4 mt-6">
-                                        <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                            <h4 className="text-lg font-semibold text-blue-900 mb-4 flex items-center">
-                                                <FileText className="w-5 h-5 mr-2" />
-                                                Final Resolution Report
-                                            </h4>
-                                            
-                                            {selectedIncident.finalResolutionReport.summary && (
-                                                <div className="mb-4">
-                                                    <h5 className="text-sm font-semibold text-blue-800 mb-1">Report Summary</h5>
-                                                    <p className="text-sm text-gray-700 bg-white p-3 rounded border">
-                                                        {selectedIncident.finalResolutionReport.summary}
-                                                    </p>
-                                                </div>
-                                            )}
-                                            
-                                            {selectedIncident.finalResolutionReport.actionsTaken && (
-                                                <div className="mb-4">
-                                                    <h5 className="text-sm font-semibold text-blue-800 mb-1">Actions Taken</h5>
-                                                    <p className="text-sm text-gray-700 bg-white p-3 rounded border">
-                                                        {selectedIncident.finalResolutionReport.actionsTaken}
-                                                    </p>
-                                                </div>
-                                            )}
-                                            
-                                            {selectedIncident.finalResolutionReport.outcome && (
-                                                <div className="mb-4">
-                                                    <h5 className="text-sm font-semibold text-blue-800 mb-1">Outcome</h5>
-                                                    <p className="text-sm text-gray-700 bg-white p-3 rounded border">
-                                                        {selectedIncident.finalResolutionReport.outcome}
-                                                    </p>
-                                                </div>
-                                            )}
-                                            
-                                            {selectedIncident.authorityReport?.document && (
-                                                <div className="mb-4">
-                                                    <h5 className="text-sm font-semibold text-blue-800 mb-1">Supporting Document</h5>
-                                                    <a 
-                                                        href={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000'}/${selectedIncident.authorityReport.document}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
-                                                    >
-                                                        <FileText className="w-4 h-4 mr-2" />
-                                                        View Document
-                                                    </a>
-                                                </div>
-                                            )}
-                                            
-                                            <div className="text-xs text-gray-500 mt-4 pt-3 border-t border-blue-200">
-                                                <p>Submitted by: {selectedIncident.assignedAuthority?.name || 'Authority'}</p>
-                                                {selectedIncident.finalResolutionReport.submittedAt && (
-                                                    <p>Date: {new Date(selectedIncident.finalResolutionReport.submittedAt).toLocaleString()}</p>
+                                {(selectedIncident.status === 'Report Submitted' || selectedIncident.status === 'Resolved') &&
+                                    selectedIncident.finalResolutionReport && (
+                                        <div className="border-t border-gray-200 pt-4 mt-6">
+                                            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                                <h4 className="text-lg font-semibold text-blue-900 mb-4 flex items-center">
+                                                    <FileText className="w-5 h-5 mr-2" />
+                                                    Final Resolution Report
+                                                </h4>
+
+                                                {selectedIncident.finalResolutionReport.summary && (
+                                                    <div className="mb-4">
+                                                        <h5 className="text-sm font-semibold text-blue-800 mb-1">Report Summary</h5>
+                                                        <p className="text-sm text-gray-700 bg-white p-3 rounded border">
+                                                            {selectedIncident.finalResolutionReport.summary}
+                                                        </p>
+                                                    </div>
                                                 )}
+
+                                                {selectedIncident.finalResolutionReport.actionsTaken && (
+                                                    <div className="mb-4">
+                                                        <h5 className="text-sm font-semibold text-blue-800 mb-1">Actions Taken</h5>
+                                                        <p className="text-sm text-gray-700 bg-white p-3 rounded border">
+                                                            {selectedIncident.finalResolutionReport.actionsTaken}
+                                                        </p>
+                                                    </div>
+                                                )}
+
+                                                {selectedIncident.finalResolutionReport.outcome && (
+                                                    <div className="mb-4">
+                                                        <h5 className="text-sm font-semibold text-blue-800 mb-1">Outcome</h5>
+                                                        <p className="text-sm text-gray-700 bg-white p-3 rounded border">
+                                                            {selectedIncident.finalResolutionReport.outcome}
+                                                        </p>
+                                                    </div>
+                                                )}
+
+                                                {selectedIncident.authorityReport?.document && (
+                                                    <div className="mb-4">
+                                                        <h5 className="text-sm font-semibold text-blue-800 mb-1">Supporting Document</h5>
+                                                        <a
+                                                            href={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000'}/${selectedIncident.authorityReport.document}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
+                                                        >
+                                                            <FileText className="w-4 h-4 mr-2" />
+                                                            View Document
+                                                        </a>
+                                                    </div>
+                                                )}
+
+                                                <div className="text-xs text-gray-500 mt-4 pt-3 border-t border-blue-200">
+                                                    <p>Submitted by: {selectedIncident.assignedAuthority?.name || 'Authority'}</p>
+                                                    {selectedIncident.finalResolutionReport.submittedAt && (
+                                                        <p>Date: {new Date(selectedIncident.finalResolutionReport.submittedAt).toLocaleString()}</p>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
                             </div>
                         </div>
                     </div>
