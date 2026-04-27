@@ -42,6 +42,7 @@ export const AuthProvider = ({ children }) => {
             // Always clear local storage and user state
             localStorage.removeItem('user');
             setUser(null);
+            window.location.href = 'http://localhost:5173/login';
         }
     }, []);
 

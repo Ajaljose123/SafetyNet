@@ -113,7 +113,7 @@ const getIncidents = async (req, res) => {
         }
 
         const incidents = await Incident.find(query)
-            .populate('reporter', 'name email phoneNumber')
+            .populate('reporter', 'name email phoneNumber isVerified')
             .populate('assignedAuthority', 'name email department authorityType')
             .populate('calledAuthorities.authority', 'name email department phoneNumber');
         res.status(200).json(incidents);
@@ -720,7 +720,7 @@ const respondToAssistance = async (req, res) => {
 const getIncidentById = async (req, res) => {
     try {
         const incident = await Incident.findById(req.params.id)
-            .populate('reporter', 'name email phoneNumber')
+            .populate('reporter', 'name email phoneNumber isVerified')
             .populate('assignedAuthority', 'name email department authorityType phoneNumber')
             .populate('calledAuthorities.authority', 'name email department phoneNumber')
             .populate('finalResolutionReport.submittedBy', 'name department')

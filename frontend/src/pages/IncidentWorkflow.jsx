@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { MapPin, Clock, CheckCircle, UserCircle, Phone, Navigation, ArrowLeft, Send, FileText, Users, Check, Crosshair, AlertCircle, Upload, X, Eye, Download, CheckSquare } from 'lucide-react';
+import { MapPin, Clock, CheckCircle, UserCircle, Phone, Navigation, ArrowLeft, Send, FileText, Users, Check, Crosshair, AlertCircle, Upload, X, Eye, Download, CheckSquare, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { MapContainer, TileLayer, Marker, useMap, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -60,29 +60,26 @@ const ProgressStep = ({ step, currentStep, label, isLast }) => {
         <div className="flex items-center">
             <div className="flex flex-col items-center">
                 <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 ${
-                        isCompleted
-                            ? 'bg-green-500 text-white'
-                            : isCurrent
+                    className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 ${isCompleted
+                        ? 'bg-green-500 text-white'
+                        : isCurrent
                             ? 'bg-blue-600 text-white ring-4 ring-blue-100'
                             : 'bg-gray-200 text-gray-500'
-                    }`}
+                        }`}
                 >
                     {isCompleted ? <Check className="w-5 h-5" /> : stepNumber}
                 </div>
                 <span
-                    className={`mt-2 text-xs font-medium whitespace-nowrap ${
-                        isCompleted || isCurrent ? 'text-gray-900' : 'text-gray-400'
-                    }`}
+                    className={`mt-2 text-xs font-medium whitespace-nowrap ${isCompleted || isCurrent ? 'text-gray-900' : 'text-gray-400'
+                        }`}
                 >
                     {label}
                 </span>
             </div>
             {!isLast && (
                 <div
-                    className={`w-20 h-1 mx-2 transition-all duration-300 ${
-                        isCompleted ? 'bg-green-500' : 'bg-gray-200'
-                    }`}
+                    className={`w-20 h-1 mx-2 transition-all duration-300 ${isCompleted ? 'bg-green-500' : 'bg-gray-200'
+                        }`}
                 />
             )}
         </div>
@@ -122,10 +119,90 @@ const calculateDistance = (lat1, lng1, lat2, lng2) => {
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLng = (lng2 - lng1) * Math.PI / 180;
     const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
+};
+
+// Custom Searchable Select Component
+const SearchableSelect = ({ options, value, onChange, placeholder = "-- Select --" }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const wrapperRef = useRef(null);
+
+    useEffect(() => {
+        function handleClickOutside(event) {
+            if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+        }
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const filteredOptions = options.filter(opt => 
+        opt.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (opt.subLabel && opt.subLabel.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+
+    const selectedOption = options.find(opt => opt.value === value);
+
+    return (
+        <div ref={wrapperRef} className="relative w-full">
+            <div 
+                className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white cursor-pointer flex justify-between items-center"
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                <span className={`truncate pr-4 ${selectedOption ? 'text-gray-900' : 'text-gray-500'}`}>
+                    {selectedOption ? selectedOption.label : placeholder}
+                </span>
+                <span className="text-gray-400 text-xs">▼</span>
+            </div>
+            
+            {isOpen && (
+                <div className="absolute z-[1050] w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg flex flex-col" style={{ maxHeight: '250px' }}>
+                    <div className="p-2 border-b border-gray-200 sticky top-0 bg-white rounded-t-md">
+                        <input
+                            type="text"
+                            className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:border-indigo-500"
+                            placeholder="Type to search..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onClick={(e) => e.stopPropagation()}
+                            autoFocus
+                        />
+                    </div>
+                    <div className="overflow-y-auto flex-1">
+                        <div
+                            className="px-3 py-2 text-sm text-gray-500 hover:bg-gray-50 cursor-pointer"
+                            onClick={() => { onChange(''); setIsOpen(false); setSearchTerm(''); }}
+                        >
+                            {placeholder}
+                        </div>
+                        {filteredOptions.length > 0 ? (
+                            filteredOptions.map(opt => (
+                                <div
+                                    key={opt.value}
+                                    className={`px-3 py-2 cursor-pointer hover:bg-indigo-50 text-sm flex flex-col ${opt.value === value ? 'bg-indigo-50 text-indigo-900 font-medium' : 'text-gray-700'}`}
+                                    onClick={() => {
+                                        onChange(opt.value);
+                                        setIsOpen(false);
+                                        setSearchTerm('');
+                                    }}
+                                >
+                                    <span>{opt.label}</span>
+                                    {opt.subLabel && <span className="text-xs text-gray-500 mt-0.5">{opt.subLabel}</span>}
+                                </div>
+                            ))
+                        ) : (
+                            <div className="px-3 py-3 text-gray-500 text-sm text-center">No options found</div>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 };
 
 // Visit Place Step Component - Stage 1
@@ -200,11 +277,11 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                 setAuthorityLocation({ lat: currentLat, lng: currentLng });
                 setMarkerPosition([currentLat, currentLng]);
                 setMapCenter([currentLat, currentLng]);
-                
+
                 const incidentLat = incident.location.lat;
                 const incidentLng = incident.location.lng;
                 const distance = calculateDistance(currentLat, currentLng, incidentLat, incidentLng);
-                
+
                 if (distance <= 0.5) {
                     setLocationMatchStatus('match');
                     toast.success(`Location verified! You are ${distance.toFixed(2)} km from the incident location.`);
@@ -331,8 +408,8 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                         <p className="text-xs text-blue-700">Get your current GPS location to verify you are at the incident site</p>
                     </div>
                     <div className="flex gap-3">
-                        <button 
-                            onClick={navigateToIncident} 
+                        <button
+                            onClick={navigateToIncident}
                             className="flex items-center px-4 py-2 bg-white text-blue-600 border border-blue-600 rounded-md hover:bg-blue-50 transition-colors"
                             title="Open Google Maps for navigation"
                         >
@@ -344,18 +421,17 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                         </button>
                     </div>
                 </div>
-                
+
                 {locationMatchStatus && (
-                    <div className={`mt-3 p-3 rounded-md flex items-center ${
-                        locationMatchStatus === 'match' ? 'bg-green-100 border border-green-300 text-green-800' : 
-                        locationMatchStatus === 'near' ? 'bg-yellow-100 border border-yellow-300 text-yellow-800' : 
-                        'bg-orange-100 border border-orange-300 text-orange-800'
-                    }`}>
+                    <div className={`mt-3 p-3 rounded-md flex items-center ${locationMatchStatus === 'match' ? 'bg-green-100 border border-green-300 text-green-800' :
+                        locationMatchStatus === 'near' ? 'bg-yellow-100 border border-yellow-300 text-yellow-800' :
+                            'bg-orange-100 border border-orange-300 text-orange-800'
+                        }`}>
                         {locationMatchStatus === 'match' ? <CheckCircle className="w-5 h-5 mr-2" /> : <AlertCircle className="w-5 h-5 mr-2" />}
                         <span className="text-sm font-medium">
-                            {locationMatchStatus === 'match' ? 'Location verified! You are at the incident location.' : 
-                             locationMatchStatus === 'near' ? 'You are near the incident location.' : 
-                             'You are far from the incident location.'}
+                            {locationMatchStatus === 'match' ? 'Location verified! You are at the incident location.' :
+                                locationMatchStatus === 'near' ? 'You are near the incident location.' :
+                                    'You are far from the incident location.'}
                         </span>
                     </div>
                 )}
@@ -414,10 +490,18 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Select Authority</label>
-                                <select value={selectedAuthority} onChange={(e) => setSelectedAuthority(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md">
-                                    <option value="">-- Select Authority --</option>
-                                    {availableAuthorities.filter(auth => auth._id !== incident.assignedAuthority?._id).map(auth => <option key={auth._id} value={auth._id}>{auth.name} ({auth.department})</option>)}
-                                </select>
+                                <SearchableSelect 
+                                    options={availableAuthorities
+                                        .filter(auth => auth._id !== incident.assignedAuthority?._id)
+                                        .map(auth => ({
+                                            value: auth._id,
+                                            label: auth.name,
+                                            subLabel: auth.department
+                                        }))}
+                                    value={selectedAuthority}
+                                    onChange={setSelectedAuthority}
+                                    placeholder="-- Select Authority --"
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
@@ -680,7 +764,7 @@ const FinalResolutionStep = ({ incident, onResolved, user, readOnly = false }) =
                     <h1 className="text-2xl font-bold text-gray-900">FINAL INCIDENT DISPOSITION</h1>
                     <p className="text-sm text-gray-500 mt-1">SafetyNet Incident Management System</p>
                 </div>
-                
+
                 <div className="space-y-6">
                     {/* SECTION 1: ORIGINAL INCIDENT DETAILS */}
                     <div className="bg-white p-4 rounded-md border border-gray-100 shadow-sm">
@@ -979,19 +1063,24 @@ const IncidentWorkflow = () => {
                         <h1 className="text-2xl font-bold text-gray-900 mb-2">{incident.type}</h1>
                         <p className="text-gray-600 line-clamp-2">{incident.description}</p>
                     </div>
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                        incident.status === 'Resolved' ? 'bg-green-100 text-green-800' :
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${incident.status === 'Resolved' ? 'bg-green-100 text-green-800' :
                         incident.status === 'Report Submitted' ? 'bg-purple-100 text-purple-800' :
-                        incident.status === 'Visit Place' ? 'bg-blue-100 text-blue-800' :
-                        'bg-yellow-100 text-yellow-800'
-                    }`}>
+                            incident.status === 'Visit Place' ? 'bg-blue-100 text-blue-800' :
+                                'bg-yellow-100 text-yellow-800'
+                        }`}>
                         {incident.status}
                     </span>
                 </div>
                 <div className="mt-4 flex items-center text-sm text-gray-500 space-x-6">
                     <span className="flex items-center"><MapPin className="w-4 h-4 mr-1" /> {incident.place || incident.district || 'Unknown'}</span>
                     <span className="flex items-center"><Clock className="w-4 h-4 mr-1" /> {new Date(incident.createdAt).toLocaleDateString()}</span>
-                    <span className="flex items-center"><UserCircle className="w-4 h-4 mr-1" /> {incident.reporter?.name}</span>
+                    <span className="flex items-center">
+                        <UserCircle className="w-4 h-4 mr-1" />
+                        {incident.reporter?.name}
+                        {incident.reporter?.isVerified && (
+                            <ShieldCheck className="w-4 h-4 ml-1 text-green-600" title="Verified Citizen" />
+                        )}
+                    </span>
                 </div>
             </div>
 

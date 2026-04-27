@@ -327,7 +327,7 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                         >
                             Close
                         </button>
-                        {(user.role === 'citizen' || user.role === 'authority') && !user.isVerified && user.idCardDocument && !showRejectReason && (
+                        {(user.role === 'citizen' || user.role === 'authority') && !user.isVerified && (user.idCardDocument || user.role === 'citizen') && !showRejectReason && (
                             <div className="flex gap-2">
                                 <button
                                     onClick={handleRejectClick}

@@ -1607,7 +1607,12 @@ const Dashboard = () => {
                                                     Reported By
                                                 </h3>
                                                 <div className="text-sm">
-                                                    <p className="font-medium text-gray-900">{selectedIncident.reporter.name}</p>
+                                                    <p className="font-medium text-gray-900 flex items-center">
+                                                        {selectedIncident.reporter.name}
+                                                        {selectedIncident.reporter.isVerified && (
+                                                            <ShieldCheck className="w-4 h-4 ml-1 text-green-600" title="Verified Citizen" />
+                                                        )}
+                                                    </p>
                                                     <p className="text-gray-500">{selectedIncident.reporter.email}</p>
                                                     {selectedIncident.reporter.phoneNumber && (
                                                         <p className="text-gray-500">{selectedIncident.reporter.phoneNumber}</p>

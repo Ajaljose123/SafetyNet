@@ -58,11 +58,11 @@ const Navbar = () => {
     const handleLogout = async () => {
         try {
             await logout();
-            navigate('/');
+            navigate('/login');
         } catch (error) {
             console.error('Logout error:', error);
             // Still navigate even if logout fails
-            navigate('/');
+            navigate('/login');
         }
     };
 
