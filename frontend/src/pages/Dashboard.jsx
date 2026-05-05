@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { MapPin, Clock, CheckCircle, UserCircle, Upload, X, Shield, ShieldAlert, ShieldCheck, Search, Filter, Activity, AlertTriangle, FileText, Navigation, ArrowRight, AlertOctagon, Star, Phone } from 'lucide-react';
+import { MapPin, Clock, CheckCircle, UserCircle, Upload, X, Shield, ShieldAlert, ShieldCheck, Search, Filter, Activity, AlertTriangle, FileText, Navigation, ArrowRight, AlertOctagon, Star, Phone, Building2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { MapContainer, TileLayer, Marker, useMap, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -50,8 +50,29 @@ function MapUpdater({ center }) {
 const Dashboard = () => {
     const { user, updateUser } = useAuth(); // getting updateUser to update context user if needed
     const navigate = useNavigate();
+    const location = useLocation();
     const [incidents, setIncidents] = useState([]);
-    const [statusFilter, setStatusFilter] = useState('');
+    const [statusFilter, setStatusFilter] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('status') || '';
+    });
+    const [activeTab, setActiveTab] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (tab) return tab;
+        return user?.role === 'authority' ? 'assigned' : 'emergency';
+    });
+
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const tab = params.get('tab');
+        if (tab && ['emergency', 'normal', 'assigned', 'department', 'resolved', 'workers'].includes(tab)) {
+            setActiveTab(tab);
+        }
+
+        const status = params.get('status');
+        setStatusFilter(status || '');
+    }, [location.search]);
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState(''); // eslint-disable-line no-unused-vars
     const [authorities, setAuthorities] = useState([]);
@@ -59,7 +80,7 @@ const Dashboard = () => {
     const [loadingNearby, setLoadingNearby] = useState(false);
     const [selectedIncident, setSelectedIncident] = useState(null);
     const [currentUser, setCurrentUser] = useState(user); // Local state for fresh user data
-    const [activeTab, setActiveTab] = useState('emergency'); // Tabs for citizen dashboard: 'emergency' or 'normal'
+    const [departmentWorkers, setDepartmentWorkers] = useState([]);
 
     // Emergency Alert State
     const [alertType, setAlertType] = useState('Immediate Threat');
@@ -234,6 +255,21 @@ const Dashboard = () => {
         load();
     }, [fetchIncidents]);
 
+    const fetchDepartmentWorkers = useCallback(async () => {
+        try {
+            const { data } = await api.get('/users/department/workers');
+            setDepartmentWorkers(data);
+        } catch (error) {
+            console.error('Failed to fetch department workers', error);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (activeTab === 'workers' && currentUser?.role === 'authority') {
+            fetchDepartmentWorkers();
+        }
+    }, [activeTab, currentUser, fetchDepartmentWorkers]);
+
     useEffect(() => {
         if (currentUser.role === 'admin') {
             const fetchAuthorities = async () => {
@@ -251,6 +287,14 @@ const Dashboard = () => {
 
     const handleAssignAuthority = async (incidentId, authorityId) => {
         if (!authorityId) return;
+
+        const isConfirmed = window.confirm('Are you sure you want to assign this incident to the selected worker? This action cannot be undone immediately.');
+        if (!isConfirmed) {
+            // Reset select value if user cancels
+            // We can do this by forcing a re-render of nearbyAuthorities or selectedIncident
+            return;
+        }
+
         try {
             await api.put(`/incidents/${incidentId}/assign`, { authorityId });
             toast.success('Authority assigned successfully');
@@ -594,8 +638,8 @@ const Dashboard = () => {
                                             <Star
                                                 key={star}
                                                 className={`w-5 h-5 ${star <= Math.round(currentUser.averageRating || 0)
-                                                        ? 'fill-yellow-400 text-yellow-400'
-                                                        : 'fill-gray-300 text-gray-300'
+                                                    ? 'fill-yellow-400 text-yellow-400'
+                                                    : 'fill-gray-300 text-gray-300'
                                                     }`}
                                             />
                                         ))}
@@ -928,53 +972,53 @@ const Dashboard = () => {
 
             {/* Stats Section */}
             {currentUser.role !== 'citizen' && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-2">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
                     <div
                         onClick={() => setStatusFilter('')}
-                        className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === '' ? 'border-blue-500 bg-blue-50' : 'border-gray-100'}`}
+                        className={`p-6 rounded-2xl shadow-sm border flex items-center justify-between cursor-pointer transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg ${statusFilter === '' ? 'border-blue-500 bg-blue-50' : 'bg-white border-slate-100'}`}
                     >
                         <div>
-                            <p className="text-sm text-gray-500 font-medium">Total Incidents</p>
-                            <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                            <p className="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Total Incidents</p>
+                            <p className="text-3xl font-black text-slate-900">{stats.total}</p>
                         </div>
-                        <div className="p-3 bg-blue-50 text-blue-600 rounded-full">
-                            <FileText className="w-5 h-5" />
+                        <div className={`p-4 rounded-xl ${statusFilter === '' ? 'bg-blue-200' : 'bg-blue-50 text-blue-600'}`}>
+                            <FileText className="w-6 h-6" />
                         </div>
                     </div>
                     <div
                         onClick={() => setStatusFilter('Reported')}
-                        className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'Reported' ? 'border-red-500 bg-red-50' : 'border-gray-100'}`}
+                        className={`p-6 rounded-2xl shadow-sm border flex items-center justify-between cursor-pointer transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg ${statusFilter === 'Reported' ? 'border-red-500 bg-red-50' : 'bg-white border-slate-100'}`}
                     >
                         <div>
-                            <p className="text-sm text-gray-500 font-medium">Reported</p>
-                            <p className="text-2xl font-bold text-gray-900">{stats.reported}</p>
+                            <p className="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Reported</p>
+                            <p className="text-3xl font-black text-slate-900">{stats.reported}</p>
                         </div>
-                        <div className="p-3 bg-red-50 text-red-600 rounded-full">
-                            <AlertTriangle className="w-5 h-5" />
+                        <div className={`p-4 rounded-xl ${statusFilter === 'Reported' ? 'bg-red-200' : 'bg-red-50 text-red-600'}`}>
+                            <AlertTriangle className="w-6 h-6" />
                         </div>
                     </div>
                     <div
                         onClick={() => setStatusFilter('In Progress')}
-                        className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'In Progress' ? 'border-yellow-500 bg-yellow-50' : 'border-gray-100'}`}
+                        className={`p-6 rounded-2xl shadow-sm border flex items-center justify-between cursor-pointer transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg ${statusFilter === 'In Progress' ? 'border-yellow-500 bg-yellow-50' : 'bg-white border-slate-100'}`}
                     >
                         <div>
-                            <p className="text-sm text-gray-500 font-medium">In Progress</p>
-                            <p className="text-2xl font-bold text-gray-900">{stats.inProgress}</p>
+                            <p className="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">In Progress</p>
+                            <p className="text-3xl font-black text-slate-900">{stats.inProgress}</p>
                         </div>
-                        <div className="p-3 bg-yellow-50 text-yellow-600 rounded-full">
-                            <Activity className="w-5 h-5" />
+                        <div className={`p-4 rounded-xl ${statusFilter === 'In Progress' ? 'bg-yellow-200' : 'bg-yellow-50 text-yellow-600'}`}>
+                            <Activity className="w-6 h-6" />
                         </div>
                     </div>
                     <div
                         onClick={() => setStatusFilter('Resolved')}
-                        className={`bg-white p-4 rounded-lg shadow-sm border-2 flex items-center justify-between cursor-pointer transition-all hover:shadow-md ${statusFilter === 'Resolved' ? 'border-green-500 bg-green-50' : 'border-gray-100'}`}
+                        className={`p-6 rounded-2xl shadow-sm border flex items-center justify-between cursor-pointer transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg ${statusFilter === 'Resolved' ? 'border-green-500 bg-green-50' : 'bg-white border-slate-100'}`}
                     >
                         <div>
-                            <p className="text-sm text-gray-500 font-medium">Resolved</p>
-                            <p className="text-2xl font-bold text-gray-900">{stats.resolved}</p>
+                            <p className="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Resolved</p>
+                            <p className="text-3xl font-black text-slate-900">{stats.resolved}</p>
                         </div>
-                        <div className="p-3 bg-green-50 text-green-600 rounded-full">
-                            <CheckCircle className="w-5 h-5" />
+                        <div className={`p-4 rounded-xl ${statusFilter === 'Resolved' ? 'bg-green-200' : 'bg-green-50 text-green-600'}`}>
+                            <CheckCircle className="w-6 h-6" />
                         </div>
                     </div>
                 </div>
@@ -1026,164 +1070,225 @@ const Dashboard = () => {
 
             {/* Dashboard Tabs for all roles */}
             <div className="flex flex-wrap gap-4 mb-8 bg-white p-2 rounded-xl shadow-sm border border-gray-100">
+                {currentUser?.role === 'authority' ? (
+                    <>
+                        <button
+                            onClick={() => navigate('/dashboard?tab=assigned')}
+                            className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'assigned'
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 translate-y-[-2px]'
+                                : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
+                                }`}
+                        >
+                            <FileText className="w-5 h-5" />
+                            <span className="text-md">Assigned to Me</span>
+                        </button>
+                        <button
+                            onClick={() => navigate('/dashboard?tab=department')}
+                            className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'department'
+                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 translate-y-[-2px]'
+                                : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
+                                }`}
+                        >
+                            <Building2 className="w-5 h-5" />
+                            <span className="text-md">Dept Incidents</span>
+                        </button>
+                        <button
+                            onClick={() => navigate('/dashboard?tab=workers')}
+                            className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'workers'
+                                ? 'bg-purple-600 text-white shadow-lg shadow-purple-200 translate-y-[-2px]'
+                                : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
+                                }`}
+                        >
+                            <UserCircle className="w-5 h-5" />
+                            <span className="text-md">Workers</span>
+                        </button>
+                    </>
+                ) : null}
                 <button
-                    onClick={() => setActiveTab('emergency')}
-                    className={`flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-bold transition-all duration-300 ${activeTab === 'emergency'
+                    onClick={() => navigate('/dashboard?tab=emergency')}
+                    className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'emergency'
                         ? 'bg-red-600 text-white shadow-lg shadow-red-200 translate-y-[-2px]'
                         : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
-                    }`}
+                        }`}
                 >
-                    <AlertOctagon className={`w-6 h-6 ${activeTab === 'emergency' ? 'animate-pulse' : ''}`} />
-                    <span className="text-lg">Emergency Cases</span>
+                    <AlertOctagon className={`w-5 h-5 ${activeTab === 'emergency' ? 'animate-pulse' : ''}`} />
+                    <span className="text-md">Emergency Cases</span>
                 </button>
                 <button
-                    onClick={() => setActiveTab('normal')}
-                    className={`flex-1 flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-bold transition-all duration-300 ${activeTab === 'normal'
-                        ? 'bg-white text-gray-800 border-2 border-gray-200 shadow-md translate-y-[-2px]'
+                    onClick={() => navigate('/dashboard?tab=normal')}
+                    className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'normal'
+                        ? 'bg-slate-800 text-white shadow-lg translate-y-[-2px]'
                         : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
-                    }`}
+                        }`}
                 >
-                    <Shield className="w-6 h-6" />
-                    <span className="text-lg">Normal Cases</span>
+                    <Shield className="w-5 h-5" />
+                    <span className="text-md">Normal Cases</span>
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {sortedFilteredIncidents
-                    .filter(incident => {
-                        return activeTab === 'emergency' ? incident.isEmergency : !incident.isEmergency;
-                    })
-                    .map((incident) => (
-                        <div
-                            key={incident._id}
-                            onClick={() => {
-                                // Check if current user is the assigned authority
-                                const isAssignedAuthority = currentUser.role === 'authority' &&
-                                    incident.assignedAuthority?._id === currentUser._id;
-
-                                // Check if current user was called for assistance
-                                // eslint-disable-next-line no-unused-vars
-                                const isCalledAuthority = currentUser.role === 'authority' &&
-                                    incident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id);
-
-                                // For assigned authorities, navigate to workflow page if incident is in workflow states
-                                if (isAssignedAuthority &&
-                                    ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status)) {
-                                    navigate(`/incident/${incident._id}/workflow`);
-                                } else {
-                                    // For called authorities or others, just show the details modal
-                                    setSelectedIncident(incident);
-                                    if (currentUser.role === 'admin') {
-                                        fetchNearbyAuthorities(incident._id);
-                                    }
-                                }
-                            }}
-                            className="bg-white rounded-lg shadow-md hover:shadow-lg transition-transform transform hover:-translate-y-1 cursor-pointer overflow-hidden border border-transparent hover:border-blue-200"
-                        >
-                            <div className="p-6">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className="flex flex-col gap-1">
-                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
-                                            {incident.type}
-                                        </span>
-                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                            {incident.targetDepartment || 'General'} Dept
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col items-end gap-1">
-                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${statusColors[incident.status]}`}>
-                                            {incident.status}
-                                        </span>
-                                        {['Reported', 'Assigned'].includes(incident.status) && (
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white animate-pulse">
-                                                NEW
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                <p className="text-gray-600 mb-4 line-clamp-3">{incident.description}</p>
-
-                                <div className="space-y-2 text-sm text-gray-500">
-                                    <div className="flex items-center">
-                                        <MapPin className="h-4 w-4 mr-2" />
-                                        Lat: {incident.location.lat.toFixed(4)}, Lng: {incident.location.lng.toFixed(4)}
-                                    </div>
-                                    <div className="flex items-center">
-                                        <UserCircle className="h-4 w-4 mr-2" />
-                                        <span className="text-gray-600">Reporter:</span>
-                                        <span className="ml-1 font-medium text-gray-800">{incident.reporter?.name || 'Unknown'}</span>
-                                    </div>
-                                    <div className="flex items-center">
-                                        <Clock className="h-4 w-4 mr-2 text-blue-500" />
-                                        <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-xs font-medium">
-                                            {new Date(incident.createdAt).toLocaleString()}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-2 mt-2 bg-gray-50 rounded">
-                                        <div className="flex items-center">
-                                            <UserCircle className="h-4 w-4 mr-2 text-gray-400" />
-                                            {currentUser.role === 'authority' && incident.calledAuthorities?.some(
-                                                ca => ca.authority?._id === currentUser._id
-                                            ) && incident.assignedAuthority?._id !== currentUser._id ? (
-                                                (() => {
-                                                    const myAssistance = incident.calledAuthorities.find(
-                                                        ca => ca.authority?._id === currentUser._id
-                                                    );
-                                                    return (
-                                                        <>
-                                                            <span className="font-medium text-gray-700">Called for Assistance</span>
-                                                            {myAssistance?.status === 'pending' && (
-                                                                <span className="ml-1 text-xs text-yellow-600 bg-yellow-100 px-2 py-0.5 rounded">Pending</span>
-                                                            )}
-                                                            {myAssistance?.status === 'accepted' && (
-                                                                <span className="ml-1 text-xs text-green-600 bg-green-100 px-2 py-0.5 rounded">Accepted</span>
-                                                            )}
-                                                            {myAssistance?.status === 'rejected' && (
-                                                                <span className="ml-1 text-xs text-red-600 bg-red-100 px-2 py-0.5 rounded">Rejected</span>
-                                                            )}
-                                                        </>
-                                                    );
-                                                })()
-                                            ) : (
-                                                <>
-                                                    <span className="font-medium text-gray-700">Assigned To:</span>
-                                                    <span className="ml-1">{incident.assignedAuthority ? incident.assignedAuthority.name : 'Unassigned'}</span>
-                                                </>
-                                            )}
+            <div className="flex flex-col gap-4">
+                {activeTab === 'workers' ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {departmentWorkers.length > 0 ? (
+                            departmentWorkers.map(worker => (
+                                <div key={worker._id} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition-shadow">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-12 h-12 rounded-full bg-slate-100 border-2 border-white shadow-sm flex items-center justify-center text-lg font-black text-purple-600">
+                                                {worker.name?.charAt(0).toUpperCase()}
+                                            </div>
+                                            <div>
+                                                <h3 className="font-bold text-slate-900">{worker.name}</h3>
+                                                <p className="text-xs text-slate-500 font-medium">{worker.department} Department</p>
+                                            </div>
                                         </div>
-                                        {/* Show workflow indicator for authorities */}
-                                        {currentUser.role === 'authority' &&
-                                            ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
-                                            incident.assignedAuthority?._id === currentUser._id && (
-                                                <span className="text-blue-600 text-xs font-medium flex items-center bg-blue-50 px-2 py-1 rounded">
-                                                    Continue Workflow
-                                                    <ArrowRight className="w-3 h-3 ml-1" />
-                                                </span>
-                                            )}
-                                        {/* Show accept/reject prompt for newly assigned authority */}
-                                        {currentUser.role === 'authority' &&
-                                            incident.status === 'Assigned' &&
-                                            incident.assignedAuthority?._id === currentUser._id && (
-                                                <span className="text-orange-600 text-xs font-medium flex items-center bg-orange-50 px-2 py-1 rounded">
-                                                    Tap to Accept / Reject
-                                                </span>
-                                            )}
-                                        {/* Show view workflow for accepted assisting authorities */}
-                                        {currentUser.role === 'authority' &&
-                                            ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) &&
-                                            incident.calledAuthorities?.some(ca =>
-                                                ca.authority?._id === currentUser._id && ca.status === 'accepted'
-                                            ) && (
-                                                <span className="text-green-600 text-xs font-medium flex items-center bg-green-50 px-2 py-1 rounded">
-                                                    View Workflow
-                                                    <ArrowRight className="w-3 h-3 ml-1" />
-                                                </span>
-                                            )}
+                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${worker.availabilityStatus === 'Available' ? 'bg-green-100 text-green-700' :
+                                                worker.availabilityStatus === 'Busy' ? 'bg-red-100 text-red-700' :
+                                                    'bg-gray-100 text-gray-700'
+                                            }`}>
+                                            {worker.availabilityStatus || 'Offline'}
+                                        </span>
                                     </div>
+                                    {worker.availabilityStatus === 'Busy' && worker.currentIncident && (
+                                        <div className="mt-auto bg-orange-50 border border-orange-100 rounded-xl p-3">
+                                            <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest mb-1">Current Case</p>
+                                            <p className="text-sm font-bold text-slate-800 truncate">{worker.currentIncident.description}</p>
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-white border border-slate-200 text-slate-600 uppercase tracking-wider">
+                                                    {worker.currentIncident.type}
+                                                </span>
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-blue-50 border border-blue-100 text-blue-700 uppercase tracking-wider">
+                                                    {worker.currentIncident.status}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
+                            ))
+                        ) : (
+                            <div className="col-span-full py-12 text-center">
+                                <UserCircle className="w-16 h-16 mx-auto text-slate-300 mb-4" />
+                                <h3 className="text-lg font-bold text-slate-900 mb-1">No Workers Found</h3>
+                                <p className="text-slate-500 font-medium">There are no workers registered under your department yet.</p>
                             </div>
-                        </div>
-                    ))}
+                        )}
+                    </div>
+                ) : (
+                    sortedFilteredIncidents
+                        .filter(incident => {
+                            if (activeTab === 'assigned') return incident.assignedAuthority?._id === currentUser?._id;
+                            if (activeTab === 'department') return incident.targetDepartment === currentUser?.department;
+                            if (activeTab === 'resolved') return incident.status === 'Resolved';
+                            return activeTab === 'emergency' ? incident.isEmergency : !incident.isEmergency;
+                        })
+                        .map((incident) => {
+                            const isAssignedAuthority = currentUser.role === 'authority' && incident.assignedAuthority?._id === currentUser._id;
+
+                            return (
+                                <div
+                                    key={incident._id}
+                                    onClick={() => {
+                                        if (isAssignedAuthority && ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status)) {
+                                            navigate(`/incident/${incident._id}/workflow`);
+                                        } else {
+                                            setSelectedIncident(incident);
+                                            if (currentUser.role === 'admin' || currentUser.role === 'authority') {
+                                                fetchNearbyAuthorities(incident._id);
+                                            }
+                                        }
+                                    }}
+                                    className="bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border border-slate-100 hover:border-blue-300 p-5 cursor-pointer group"
+                                >
+                                    <div className="flex flex-col lg:flex-row lg:items-center gap-6">
+                                        {/* Left Section: Type, Title & Metadata */}
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-3 mb-3">
+                                                <div className="flex flex-wrap gap-2">
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-100 uppercase tracking-wider">
+                                                        {incident.type}
+                                                    </span>
+                                                    {incident.isEmergency && (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-red-100 text-red-700 border border-red-100 uppercase tracking-wider animate-pulse">
+                                                            Emergency
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 ml-auto lg:ml-0">
+                                                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${incident.status === 'Reported' ? 'bg-red-50 text-red-700 border border-red-100' :
+                                                        incident.status === 'Assigned' ? 'bg-orange-50 text-orange-700 border border-orange-100' :
+                                                            incident.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                                                                incident.status === 'Visit Place' ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' :
+                                                                    incident.status === 'Resolved' ? 'bg-green-50 text-green-700 border-green-100' :
+                                                                        'bg-slate-50 text-slate-700 border border-slate-100'
+                                                        }`}>
+                                                        {incident.status}
+                                                    </span>
+                                                    {['Reported', 'Assigned'].includes(incident.status) && (
+                                                        <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <h3 className="text-base font-bold text-slate-900 mb-3 truncate group-hover:text-blue-600 transition-colors leading-tight">
+                                                {incident.description}
+                                            </h3>
+
+                                            <div className="flex flex-wrap items-center gap-y-3 gap-x-5 text-xs text-slate-500 font-medium">
+                                                <div className="flex items-center gap-1.5">
+                                                    <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                                                    <span className="truncate max-w-[200px]">
+                                                        {incident.place || incident.district || `Lat: ${incident.location.lat.toFixed(2)}`}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-5">
+                                                    <UserCircle className="w-4 h-4 text-slate-400 shrink-0" />
+                                                    <span>{incident.reporter?.name || 'Unknown'}</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-5">
+                                                    <Clock className="w-4 h-4 text-blue-500 shrink-0" />
+                                                    <span>{new Date(incident.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Right Section: Authority & Action */}
+                                        <div className="flex flex-wrap items-center gap-6 shrink-0 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                                            <div className="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-100 min-w-[160px]">
+                                                <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center border border-slate-200 text-slate-500 group-hover:text-blue-600 transition-colors shadow-sm">
+                                                    <Shield className="w-5 h-5" />
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Assigned To</span>
+                                                    <span className="text-sm font-black text-slate-700 truncate max-w-[250px]">
+                                                        {incident.assignedAuthority ? incident.assignedAuthority.name : 'Unassigned'}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex gap-2 ml-auto lg:ml-0">
+                                                {isAssignedAuthority && ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) ? (
+                                                    <button className="flex items-center justify-center bg-blue-600 text-white px-6 py-3 rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 font-black text-sm group/btn">
+                                                        <span>Workflow</span>
+                                                        <ArrowRight className="w-4 h-4 ml-2 group-hover/btn:translate-x-1 transition-transform" />
+                                                    </button>
+                                                ) : (
+                                                    <button className="px-6 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-all font-black text-sm">
+                                                        Details
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {isAssignedAuthority && incident.status === 'Assigned' && (
+                                        <div className="mt-2 w-full text-center bg-orange-50 text-orange-600 text-[10px] font-black py-2 rounded-xl border border-orange-100 tracking-widest animate-pulse">
+                                            ACTION REQUIRED: PLEASE ACCEPT OR REJECT THIS ASSIGNMENT
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                )}
             </div>
 
             {/* Incident Details Modal */}
@@ -1330,8 +1435,8 @@ const Dashboard = () => {
                                             )}
                                         </div>
 
-                                        {/* Department Authority Assignment - Admin Only */}
-                                        {currentUser.role === 'admin' && (
+                                        {/* Department Authority Assignment */}
+                                        {(currentUser.role === 'admin' || currentUser.role === 'authority') && (
                                             <div className="border border-blue-200 p-4 rounded-lg bg-blue-50">
                                                 <h3 className="text-sm font-semibold text-blue-800 mb-3 flex items-center">
                                                     <Shield className="w-4 h-4 mr-2" />
@@ -1379,8 +1484,8 @@ const Dashboard = () => {
                                                                             className={auth.isAvailable ? '' : 'text-gray-400'}
                                                                         >
                                                                             {index + 1}. {auth.name}
-                                                                            {auth.distance !== null ? `(${auth.distance} km)` : ''}
-                                                                            {auth.isAvailable ? ' - Available' : ` - Busy (${auth.activeIncidentsCount} active)`}
+                                                                            {auth.distance !== null ? ` (${auth.distance} km)` : ''}
+                                                                            {auth.isAvailable ? ' - Available' : ' - Busy'}
                                                                         </option>
                                                                     ))
                                                                 ) : (
@@ -1444,8 +1549,8 @@ const Dashboard = () => {
                                                                     <Star
                                                                         key={star}
                                                                         className={`w-6 h-6 ${star <= selectedIncident.authorityRating.rating
-                                                                                ? 'fill-yellow-400 text-yellow-400'
-                                                                                : 'fill-gray-300 text-gray-300'
+                                                                            ? 'fill-yellow-400 text-yellow-400'
+                                                                            : 'fill-gray-300 text-gray-300'
                                                                             }`}
                                                                     />
                                                                 ))}
@@ -1489,16 +1594,16 @@ const Dashboard = () => {
                                                                         type="button"
                                                                         onClick={() => setRating(star)}
                                                                         className={`transition-all hover:scale-110 ${star <= rating
-                                                                                ? 'text-yellow-400'
-                                                                                : 'text-gray-300'
+                                                                            ? 'text-yellow-400'
+                                                                            : 'text-gray-300'
                                                                             }`}
                                                                         onMouseEnter={() => setHover(star)}
                                                                         onMouseLeave={() => setHover(0)}
                                                                     >
                                                                         <Star
                                                                             className={`w-8 h-8 ${star <= (hover || rating)
-                                                                                    ? 'fill-yellow-400'
-                                                                                    : 'fill-gray-300'
+                                                                                ? 'fill-yellow-400'
+                                                                                : 'fill-gray-300'
                                                                                 }`}
                                                                         />
                                                                     </button>
@@ -1540,8 +1645,8 @@ const Dashboard = () => {
                                                             <Star
                                                                 key={star}
                                                                 className={`w-6 h-6 ${star <= selectedIncident.authorityRating.rating
-                                                                        ? 'fill-yellow-400 text-yellow-400'
-                                                                        : 'fill-gray-300 text-gray-300'
+                                                                    ? 'fill-yellow-400 text-yellow-400'
+                                                                    : 'fill-gray-300 text-gray-300'
                                                                     }`}
                                                             />
                                                         ))}

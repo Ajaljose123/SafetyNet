@@ -5,8 +5,61 @@ const User = require('../models/User');
 // @access  Private/Admin
 const getUsers = async (req, res) => {
     try {
-        const users = await User.find({ email: { $ne: 'admin@admin.com' } }).select('-password');
+        const users = await User.find({ email: { $ne: 'admin@admin.com' } })
+            .select('-password')
+            .populate('assignedDepartment', 'name');
         res.status(200).json(users);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+// @desc    Get all available departments (stations)
+// @route   GET /api/users/departments
+// @access  Public
+const getDepartments = async (req, res) => {
+    try {
+        const departments = await User.find({
+            role: 'authority',
+            department: { $ne: 'Social Worker' },
+            assignedDepartment: null
+        }).select('_id name email department place district');
+        res.status(200).json(departments);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+// @desc    Get workers for a department authority
+// @route   GET /api/users/department/workers
+// @access  Private/Authority
+const getDepartmentWorkers = async (req, res) => {
+    try {
+        const Incident = require('../models/Incident');
+        
+        // If the user is a Station Authority (assignedDepartment is null), 
+        // fetch workers assigned to them. 
+        // If the user is a normal worker, fetch workers assigned to their Station Authority.
+        const stationAuthorityId = req.user.assignedDepartment ? req.user.assignedDepartment : req.user._id;
+
+        const workers = await User.find({
+            role: 'authority',
+            assignedDepartment: stationAuthorityId
+        }).select('-password');
+        
+        const workersWithIncidents = await Promise.all(workers.map(async (worker) => {
+            const workerObj = worker.toObject();
+            if (worker.availabilityStatus === 'Busy') {
+                const currentIncident = await Incident.findOne({
+                    assignedAuthority: worker._id,
+                    status: { $in: ['Assigned', 'In Progress', 'Visit Place', 'Report Submitted'] }
+                }).select('_id type description status');
+                workerObj.currentIncident = currentIncident;
+            }
+            return workerObj;
+        }));
+
+        res.status(200).json(workersWithIncidents);
     } catch (error) {
         res.status(400).json({ message: error.message });
     }
@@ -67,19 +120,13 @@ const updateProfile = async (req, res) => {
         console.log('File:', req.file);
         
         const user = await User.findById(req.user.id);
-
         if (!user) {
-            res.status(404);
-            throw new Error('User not found');
+            return res.status(404).json({ message: 'User not found' });
         }
 
-        if (req.body.district) {
-            user.district = req.body.district;
-        }
-
-        if (req.body.place) {
-            user.place = req.body.place;
-        }
+        if (req.body.name) user.name = req.body.name;
+        if (req.body.district) user.district = req.body.district;
+        if (req.body.place) user.place = req.body.place;
 
         if (req.body.phoneNumber) {
             user.phoneNumber = req.body.phoneNumber;
@@ -189,4 +236,6 @@ module.exports = {
     updateProfile,
     verifyUser,
     rejectUser,
+    getDepartments,
+    getDepartmentWorkers,
 };

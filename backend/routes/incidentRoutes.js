@@ -15,10 +15,10 @@ router.route('/:id/status')
     .put(protect, authorize('authority', 'admin'), updateIncidentStatus);
 
 router.route('/:id/assign')
-    .put(protect, authorize('admin'), assignIncidentToAuthority);
+    .put(protect, authorize('admin', 'authority'), assignIncidentToAuthority);
 
 router.route('/:id/nearby-authorities')
-    .get(protect, authorize('admin'), getNearbyAuthorities);
+    .get(protect, authorize('admin', 'authority'), getNearbyAuthorities);
 
 // Workflow routes - 3 Stage Process
 // Stage 1: Visit Place (verify location)

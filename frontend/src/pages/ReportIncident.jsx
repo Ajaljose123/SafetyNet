@@ -41,6 +41,12 @@ function MapCenterer({ center }) {
     return null;
 }
 
+// India boundaries: [North-East, South-West]
+const INDIA_BOUNDS = [
+    [35.5137, 97.3994], // North-East
+    [6.7445, 68.1766]   // South-West
+];
+
 const ReportIncident = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
@@ -55,7 +61,10 @@ const ReportIncident = () => {
     const [detectedLocation, setDetectedLocation] = useState('');
     const [locationError, setLocationError] = useState('');
     const [locationMode, setLocationMode] = useState('auto'); // 'auto' or 'manual'
-    const [mapCenter, setMapCenter] = useState([10.8505, 76.2711]); // Default Kerala center
+    const [mapCenter, setMapCenter] = useState([20.5937, 78.9629]); // Default India center
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState([]);
+    const [searching, setSearching] = useState(false);
 
     const incidentTypes = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food', 'Other'];
 
@@ -143,6 +152,44 @@ const ReportIncident = () => {
                 maximumAge: 0
             }
         );
+    };
+
+    const handleMapSearch = async (query) => {
+        if (!query.trim()) {
+            setSearchResults([]);
+            return;
+        }
+
+        setSearching(true);
+        try {
+            const response = await fetch(
+                `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=in`,
+                { headers: { 'User-Agent': 'SafetyNet-App/1.0' } }
+            );
+            const data = await response.json();
+            setSearchResults(data);
+        } catch (error) {
+            console.error('Error searching for location:', error);
+            toast.error('Failed to search location');
+        } finally {
+            setSearching(false);
+        }
+    };
+
+    const handleSelectSearchResult = (result) => {
+        const lat = parseFloat(result.lat);
+        const lng = parseFloat(result.lon);
+        
+        // Validate location is within India bounds
+        if (lat >= INDIA_BOUNDS[1][0] && lat <= INDIA_BOUNDS[0][0] && 
+            lng >= INDIA_BOUNDS[1][1] && lng <= INDIA_BOUNDS[0][1]) {
+            setMapCenter([lat, lng]);
+            setSearchQuery('');
+            setSearchResults([]);
+            setDetectedLocation(result.display_name);
+        } else {
+            toast.error('Please select a location within India');
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -306,6 +353,41 @@ const ReportIncident = () => {
                             </div>
                         ) : (
                             <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                                        <input
+                                            type="text"
+                                            placeholder="Search for a location, street, or area..."
+                                            value={searchQuery}
+                                            onChange={(e) => {
+                                                setSearchQuery(e.target.value);
+                                                handleMapSearch(e.target.value);
+                                            }}
+                                            className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                                        />
+                                    </div>
+                                    {searchResults.length > 0 && (
+                                        <div className="border border-gray-200 rounded-lg bg-white shadow-lg z-10 max-h-48 overflow-y-auto">
+                                            {searchResults.map((result, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    onClick={() => handleSelectSearchResult(result)}
+                                                    className="w-full text-left px-4 py-2 hover:bg-blue-50 transition-colors border-b border-gray-100 last:border-b-0 text-xs sm:text-sm"
+                                                >
+                                                    <div className="flex items-start gap-2">
+                                                        <MapPin className="w-3 h-3 sm:w-4 sm:h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="font-medium text-gray-800 truncate">{result.name || result.display_name?.split(',')[0]}</p>
+                                                            <p className="text-gray-500 text-xs truncate">{result.display_name}</p>
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                                 <p className="text-xs text-gray-500 flex items-center">
                                     <Info className="w-3 h-3 mr-1" />
                                     Click on the map to mark the incident location precisely.
@@ -313,8 +395,12 @@ const ReportIncident = () => {
                                 <div className="h-[300px] rounded-lg overflow-hidden border border-gray-200 shadow-inner z-0">
                                     <MapContainer
                                         center={mapCenter}
-                                        zoom={15}
+                                        zoom={5}
                                         style={{ height: '100%', width: '100%' }}
+                                        minZoom={5}
+                                        maxZoom={18}
+                                        maxBounds={INDIA_BOUNDS}
+                                        maxBoundsViscosity={1.0}
                                     >
                                         <TileLayer
                                             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

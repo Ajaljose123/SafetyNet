@@ -24,8 +24,8 @@ const calculateDistance = (lat1, lng1, lat2, lng2) => {
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLng = (lng2 - lng1) * Math.PI / 180;
     const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
 };
@@ -100,10 +100,13 @@ const getIncidents = async (req, res) => {
             // Citizens only see their incidents
             query.reporter = req.user._id;
         } else if (req.user.role === 'authority') {
-            // Authorities see incidents assigned to them OR incidents where they were called for assistance
+            // Authorities see incidents assigned to them, 
+            // incidents where they were called for assistance,
+            // OR all incidents in their specific department
             query.$or = [
                 { assignedAuthority: req.user._id },
-                { 'calledAuthorities.authority': req.user._id }
+                { 'calledAuthorities.authority': req.user._id },
+                { targetDepartment: req.user.department }
             ];
         }
 
@@ -185,11 +188,11 @@ const updateIncidentStatus = async (req, res) => {
         const statusMessages = {
             'In Progress': {
                 citizenMsg: `Your ${incident.type} incident is now being actively investigated. An authority is on the case.`,
-                adminMsg: `Incident ${incident._id} (${incident.type}) has been accepted and is now In Progress.`
+                adminMsg: `The ${incident.type} incident in ${incident.place || 'the reported area'} has been accepted and is now In Progress.`
             },
             'Resolved': {
                 citizenMsg: `Your ${incident.type} incident has been resolved. Thank you for reporting.`,
-                adminMsg: `Incident ${incident._id} (${incident.type}) has been resolved.`
+                adminMsg: `The ${incident.type} incident in ${incident.place || 'the reported area'} has been resolved.`
             }
         };
         if (statusMessages[req.body.status]) {
@@ -239,6 +242,11 @@ const assignIncidentToAuthority = async (req, res) => {
             throw new Error('Invalid authority user');
         }
 
+        if (assignedAuthority.assignedDepartment && assignedAuthority.availabilityStatus === 'Busy') {
+            res.status(400);
+            throw new Error('Worker is already busy with another incident');
+        }
+
         incident.assignedAuthority = authorityId;
         // Set status to 'Assigned' when admin assigns an authority
         if (incident.status === 'Reported') {
@@ -246,11 +254,15 @@ const assignIncidentToAuthority = async (req, res) => {
         }
         const updatedIncident = await incident.save();
 
+        // Mark worker as busy
+        assignedAuthority.availabilityStatus = 'Busy';
+        await assignedAuthority.save();
+
         // Notify the assigned authority
         await createNotification(
             authorityId,
             'Incident Assigned to You',
-            `You have been assigned to handle a ${incident.type} incident (ID: ${incident._id}). Please review and accept or reject it.`
+            `You have been assigned to handle a ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and accept or reject it.`
         );
 
         // Notify the reporter (citizen)
@@ -266,7 +278,7 @@ const assignIncidentToAuthority = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Authority Assigned',
-                `Authority ${assignedAuthority.name} has been assigned to the ${incident.type} incident (ID: ${incident._id}).`
+                `Authority ${assignedAuthority.name} has been assigned to the ${incident.type} incident in ${incident.place || 'the reported area'}.`
             );
         }
 
@@ -288,27 +300,24 @@ const getNearbyAuthorities = async (req, res) => {
             throw new Error('Incident not found');
         }
 
-        // Find authorities matching the incident's target department
-        const authorities = await User.find({
+        let authQuery = {
             role: 'authority',
             department: incident.targetDepartment,
             isVerified: true
-        }).select('-password');
+        };
+
+        if (req.user.role === 'authority') {
+            authQuery.assignedDepartment = req.user._id;
+        }
+
+        const authorities = await User.find(authQuery).select('-password');
 
         if (authorities.length === 0) {
             return res.status(200).json([]);
         }
 
-        // Get active incidents count for each authority
         const authoritiesWithDetails = await Promise.all(
             authorities.map(async (authority) => {
-                // Count active incidents (In Progress) assigned to this authority
-                const activeIncidentsCount = await Incident.countDocuments({
-                    assignedAuthority: authority._id,
-                    status: 'In Progress'
-                });
-
-                // Calculate distance from incident to authority
                 let distance = null;
                 if (authority.location && authority.location.lat && authority.location.lng &&
                     incident.location && incident.location.lat && incident.location.lng) {
@@ -322,9 +331,9 @@ const getNearbyAuthorities = async (req, res) => {
 
                 return {
                     ...authority.toObject(),
-                    activeIncidentsCount,
-                    distance: distance !== null ? Math.round(distance * 100) / 100 : null, // Round to 2 decimal places
-                    isAvailable: activeIncidentsCount === 0
+                    distance: distance !== null ? Math.round(distance * 100) / 100 : null,
+                    // Main Station Authorities (no assignedDepartment) act as dispatchers and are always "Available"
+                    isAvailable: !authority.assignedDepartment || authority.availabilityStatus === 'Available'
                 };
             })
         );
@@ -391,7 +400,7 @@ const updateVisitLocation = async (req, res) => {
 
         // Allow if within 0.5 km (500 meters)
         const MAX_ALLOWED_DISTANCE = 0.5;
-        
+
         if (distance > MAX_ALLOWED_DISTANCE) {
             res.status(400);
             throw new Error(`You are ${distance.toFixed(2)} km away from the incident location. You must be within 0.5 km to proceed.`);
@@ -429,13 +438,13 @@ const updateVisitLocation = async (req, res) => {
 // @access  Private/Authority
 const submitIncidentReport = async (req, res) => {
     try {
-        console.log('Submit report request received:', { 
-            incidentId: req.params.id, 
+        console.log('Submit report request received:', {
+            incidentId: req.params.id,
             userId: req.user._id,
             userRole: req.user.role,
-            body: req.body 
+            body: req.body
         });
-        
+
         const incident = await Incident.findById(req.params.id);
 
         if (!incident) {
@@ -444,10 +453,10 @@ const submitIncidentReport = async (req, res) => {
             throw new Error('Incident not found');
         }
 
-        console.log('Found incident:', { 
-            incidentId: incident._id, 
+        console.log('Found incident:', {
+            incidentId: incident._id,
             status: incident.status,
-            assignedAuthority: incident.assignedAuthority 
+            assignedAuthority: incident.assignedAuthority
         });
 
         // Only assigned authority or admin can submit report
@@ -496,7 +505,7 @@ const submitIncidentReport = async (req, res) => {
             document: reportDocument,
             submittedAt: new Date()
         };
-        
+
         // Change status to 'Report Submitted' - not resolved yet
         incident.status = 'Report Submitted';
 
@@ -516,10 +525,10 @@ const submitIncidentReport = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Report Submitted',
-                `Authority submitted a report for the ${incident.type} incident (ID: ${incident._id}). Please review and confirm resolution.`
+                `Authority submitted a report for the ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and confirm resolution.`
             );
         }
-        
+
         res.status(200).json({
             ...updatedIncident.toObject(),
             message: 'Report submitted successfully. Proceed to final resolution.'
@@ -558,6 +567,11 @@ const markIncidentResolved = async (req, res) => {
 
         const updatedIncident = await incident.save();
 
+        // Mark worker as available
+        if (incident.assignedAuthority) {
+            await User.findByIdAndUpdate(incident.assignedAuthority, { availabilityStatus: 'Available' });
+        }
+
         // Notify the citizen that their incident is resolved
         await createNotification(
             incident.reporter,
@@ -571,7 +585,7 @@ const markIncidentResolved = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Resolved',
-                `The ${incident.type} incident (ID: ${incident._id}) has been marked as resolved by the assigned authority.`
+                `The ${incident.type} incident in ${incident.place || 'the reported area'} has been marked as resolved by the assigned authority.`
             );
         }
 
@@ -742,7 +756,7 @@ const getIncidentById = async (req, res) => {
             const isCalledAuthority = (incident.calledAuthorities || []).some(
                 ca => ca.authority._id.toString() === req.user._id.toString()
             );
-            
+
             if (!isAssignedAuthority && !isCalledAuthority) {
                 res.status(403);
                 throw new Error('Not authorized to view this incident');
@@ -784,9 +798,15 @@ const rejectIncident = async (req, res) => {
         incident.rejectionReason = reason;
         incident.rejectedAt = new Date();
         incident.rejectedBy = req.user._id;
-        
+
         // Reset to Reported status and unassign
         incident.status = 'Reported';
+        
+        // Mark worker as available
+        if (incident.assignedAuthority) {
+            await User.findByIdAndUpdate(incident.assignedAuthority, { availabilityStatus: 'Available' });
+        }
+
         incident.assignedAuthority = null;
 
         const updatedIncident = await incident.save();
@@ -805,7 +825,7 @@ const rejectIncident = async (req, res) => {
                 await createNotification(
                     adminId,
                     'Incident Requires Reassignment',
-                    `Authority rejected the ${incident.type} incident (ID: ${incident._id}). Reason: "${reason}". Please reassign to another authority.`
+                    `Authority rejected the ${incident.type} incident in ${incident.place || 'the reported area'}. Reason: "${reason}". Please reassign to another authority.`
                 );
             }
         }
@@ -836,8 +856,8 @@ const revokeIncident = async (req, res) => {
 
         // Cannot revoke if it's an emergency
         if (incident.isEmergency) {
-             res.status(400);
-             throw new Error('Emergency alerts cannot be revoked manually. Please contact support if this was an error.');
+            res.status(400);
+            throw new Error('Emergency alerts cannot be revoked manually. Please contact support if this was an error.');
         }
 
         // Check current status - cannot revoke if already resolved or revoked
@@ -856,6 +876,11 @@ const revokeIncident = async (req, res) => {
         incident.revocationReason = reason;
         incident.revokedAt = new Date();
 
+        // Mark worker as available if assigned
+        if (incident.assignedAuthority) {
+            await User.findByIdAndUpdate(incident.assignedAuthority, { availabilityStatus: 'Available' });
+        }
+
         const updatedIncident = await incident.save();
 
         // Notify admins
@@ -864,7 +889,7 @@ const revokeIncident = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Revoked by Citizen',
-                `Incident ${incident._id} (${incident.type}) has been revoked by the reporter. Reason: "${reason}".`
+                `The ${incident.type} incident in ${incident.place || 'the reported area'} has been revoked by the reporter. Reason: "${reason}".`
             );
         }
 
@@ -873,7 +898,7 @@ const revokeIncident = async (req, res) => {
             await createNotification(
                 incident.assignedAuthority,
                 'Assigned Incident Revoked',
-                `The ${incident.type} incident (ID: ${incident._id}) you were assigned to has been revoked by the citizen. Reason: "${reason}".`
+                `The ${incident.type} incident in ${incident.place || 'the reported area'} you were assigned to has been revoked by the citizen. Reason: "${reason}".`
             );
         }
 
@@ -993,11 +1018,11 @@ const rateAuthority = async (req, res) => {
         if (authority) {
             const newTotal = authority.averageRating * authority.ratingCount + rating;
             const newCount = authority.ratingCount + 1;
-            
+
             authority.averageRating = parseFloat((newTotal / newCount).toFixed(2));
             authority.totalRatings = newTotal;
             authority.ratingCount = newCount;
-            
+
             await authority.save();
         }
 
@@ -1005,7 +1030,7 @@ const rateAuthority = async (req, res) => {
         await createNotification(
             incident.assignedAuthority,
             `You received a ${rating}-star rating!`,
-            `You have been rated ${rating} stars for incident #${incident._id}. ${comment ? 'Comment: ' + comment : ''}`
+            `You have been rated ${rating} stars for the ${incident.type} incident in ${incident.place || 'the reported area'}. ${comment ? 'Comment: ' + comment : ''}`
         );
 
         res.status(200).json({

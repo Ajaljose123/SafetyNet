@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Shield } from 'lucide-react';
+import api from '../services/api';
 
 const Register = () => {
     const [formData, setFormData] = useState({
@@ -9,11 +10,24 @@ const Register = () => {
         email: '',
         password: '',
         role: 'citizen',
-        department: ''
+        assignedDepartment: ''
     });
+    const [departments, setDepartments] = useState([]);
     const [error, setError] = useState('');
     const { registerUser, user } = useAuth();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        const fetchDepartments = async () => {
+            try {
+                const res = await api.get('/users/departments');
+                setDepartments(res.data);
+            } catch (err) {
+                console.error('Failed to fetch departments', err);
+            }
+        };
+        fetchDepartments();
+    }, []);
 
     useEffect(() => {
         if (user) {
@@ -96,18 +110,18 @@ const Register = () => {
                         {formData.role === 'authority' && (
                             <div>
                                 <select
-                                    name="department"
+                                    name="assignedDepartment"
                                     required
                                     className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
-                                    value={formData.department}
+                                    value={formData.assignedDepartment}
                                     onChange={handleChange}
                                 >
                                     <option value="">Select Department</option>
-                                    <option value="Police">Police</option>
-                                    <option value="Fire Station">Fire Station</option>
-                                    <option value="Medical">Medical</option>
-                                    <option value="Food">Food</option>
-                                    <option value="Social Worker">Social Worker</option>
+                                    {departments.map((dept) => (
+                                        <option key={dept._id} value={dept._id}>
+                                            {dept.name}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
                         )}

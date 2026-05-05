@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getUsers, updateUserRole, deleteUser, updateProfile, verifyUser, rejectUser } = require('../controllers/userController');
+const { getUsers, updateUserRole, deleteUser, updateProfile, verifyUser, rejectUser, getDepartments, getDepartmentWorkers } = require('../controllers/userController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
@@ -17,8 +17,14 @@ const optionalUpload = (req, res, next) => {
     });
 };
 
+router.route('/departments')
+    .get(getDepartments);
+
+router.route('/department/workers')
+    .get(protect, authorize('authority', 'admin'), getDepartmentWorkers);
+
 router.route('/')
-    .get(protect, authorize('admin', 'authority'), getUsers);
+    .get(protect, authorize('admin', 'authority', 'citizen'), getUsers);
 
 router.route('/profile')
     .put(protect, authorize('citizen', 'authority'), optionalUpload, updateProfile);

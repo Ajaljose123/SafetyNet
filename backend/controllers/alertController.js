@@ -426,7 +426,7 @@ const acceptAlert = async (req, res) => {
         await Notification.create({
             recipient: authorityId,
             title: 'Emergency Incident Created',
-            message: `An incident has been created from the emergency alert. Incident ID: ${incident._id}. Please follow the standard incident workflow with HIGH PRIORITY.`,
+            message: `An incident has been created from the emergency alert. ${incident.type} incident in ${incident.place || 'the reported area'}. Please follow the standard incident workflow with HIGH PRIORITY.`,
             type: 'Incident Update'
         });
 

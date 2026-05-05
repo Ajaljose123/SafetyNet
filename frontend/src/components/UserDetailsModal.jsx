@@ -125,7 +125,9 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                                         <Building className="w-4 h-4 mr-2" />
                                         <span className="text-sm font-medium">Department</span>
                                     </div>
-                                    <p className="text-gray-900 font-medium">{user.department || 'Not provided'}</p>
+                                    <p className="text-gray-900 font-medium">
+                                        {user.assignedDepartment ? user.assignedDepartment.name : user.department || 'Not provided'}
+                                    </p>
                                 </div>
                                 <div className="bg-gray-50 p-4 rounded-lg">
                                     <div className="flex items-center text-gray-500 mb-1">

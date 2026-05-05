@@ -83,6 +83,16 @@ const userSchema = new mongoose.Schema({
   ratingCount: {
     type: Number,
     default: 0
+  },
+  assignedDepartment: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  availabilityStatus: {
+    type: String,
+    enum: ['Available', 'Busy', 'Offline'],
+    default: 'Available'
   }
 }, {
   timestamps: true

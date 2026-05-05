@@ -1,13 +1,28 @@
 import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { toast } from 'react-toastify';
-import { ShieldAlert, Trash2, Search } from 'lucide-react';
+import { ShieldAlert, Trash2, Search, Filter, X } from 'lucide-react';
 import UserDetailsModal from '../components/UserDetailsModal';
 
 const UsersManagement = () => {
+    const navigate = useNavigate();
+    const location = useLocation();
+
     const [users, setUsers] = useState([]);
     const [selectedUser, setSelectedUser] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [roleFilter, setRoleFilter] = useState('');
+    const [departmentFilter, setDepartmentFilter] = useState('');
+
+    useEffect(() => {
+        const queryParams = new URLSearchParams(location.search);
+        const role = queryParams.get('role');
+        const dept = queryParams.get('department');
+        
+        setRoleFilter(role || '');
+        setDepartmentFilter(dept || '');
+    }, [location.search]);
 
     const fetchUsers = async () => {
         try {
@@ -19,10 +34,7 @@ const UsersManagement = () => {
     };
 
     useEffect(() => {
-        const load = async () => {
-            await fetchUsers();
-        };
-        load();
+        fetchUsers();
     }, []);
 
 
@@ -45,11 +57,15 @@ const UsersManagement = () => {
         'admin': 'bg-purple-100 text-purple-800'
     };
 
-    const filteredUsers = users.filter(u => 
-        u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.role?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredUsers = users.filter(u => {
+        const matchesRole = roleFilter ? u.role === roleFilter : true;
+        const matchesDept = departmentFilter ? u.department === departmentFilter : true;
+        const matchesSearch = u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            u.role?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            u.department?.toLowerCase().includes(searchTerm.toLowerCase());
+        return matchesRole && matchesDept && matchesSearch;
+    });
 
     return (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100">
@@ -57,17 +73,51 @@ const UsersManagement = () => {
                 <h2 className="text-2xl font-bold text-gray-900 flex items-center">
                     <ShieldAlert className="mr-2 text-blue-600" /> User Management
                 </h2>
-                <div className="relative w-full sm:w-64">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Search className="h-5 w-5 text-gray-400" />
+                <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+                    {roleFilter && (
+                        <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm font-medium border border-blue-100">
+                            <Filter className="w-3 h-3" />
+                            <span className="capitalize">{roleFilter}s</span>
+                            <button
+                                onClick={() => {
+                                    const params = new URLSearchParams(location.search);
+                                    params.delete('role');
+                                    navigate({ search: params.toString() });
+                                }}
+                                className="hover:text-blue-900 transition-colors"
+                            >
+                                <X className="w-3 h-3" />
+                            </button>
+                        </div>
+                    )}
+                    {departmentFilter && (
+                        <div className="flex items-center gap-2 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-sm font-medium border border-indigo-100">
+                            <ShieldAlert className="w-3 h-3" />
+                            <span className="capitalize">{departmentFilter}</span>
+                            <button 
+                                onClick={() => {
+                                    const params = new URLSearchParams(location.search);
+                                    params.delete('department');
+                                    navigate({ search: params.toString() });
+                                }}
+                                className="hover:text-indigo-900 transition-colors"
+                            >
+                                <X className="w-3 h-3" />
+                            </button>
+                        </div>
+                    )}
+                    <div className="relative w-full sm:w-64">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search className="h-5 w-5 text-gray-400" />
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Search users..."
+                            className="pl-10 pr-4 py-2 w-full border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                     </div>
-                    <input
-                        type="text"
-                        placeholder="Search users..."
-                        className="pl-10 pr-4 py-2 w-full border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
                 </div>
             </div>
             <div className="overflow-x-auto">

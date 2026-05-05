@@ -13,7 +13,7 @@ const generateToken = (id) => {
 // @access  Public
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password, role, department } = req.body;
+        const { name, email, password, role, assignedDepartment } = req.body;
 
         const userExists = await User.findOne({ email });
 
@@ -22,12 +22,27 @@ const registerUser = async (req, res) => {
             throw new Error('User already exists');
         }
 
+        let departmentStr = '';
+        if (role === 'authority') {
+            if (!assignedDepartment) {
+                res.status(400);
+                throw new Error('Please select a department');
+            }
+            const parentDept = await User.findById(assignedDepartment);
+            if (!parentDept || parentDept.role !== 'authority') {
+                res.status(400);
+                throw new Error('Invalid department selected');
+            }
+            departmentStr = parentDept.department;
+        }
+
         const user = await User.create({
             name,
             email,
             password,
             role: role || 'citizen',
-            department: role === 'authority' ? department : ''
+            department: departmentStr,
+            assignedDepartment: role === 'authority' ? assignedDepartment : null
         });
 
         if (user) {
@@ -36,6 +51,7 @@ const registerUser = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
+                assignedDepartment: user.assignedDepartment,
                 token: generateToken(user._id),
             });
         } else {
@@ -62,6 +78,7 @@ const loginUser = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
+                assignedDepartment: user.assignedDepartment,
                 token: generateToken(user._id),
             });
         } else {
