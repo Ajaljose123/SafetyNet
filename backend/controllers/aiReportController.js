@@ -35,7 +35,7 @@ const getLocationKey = (incident) => {
 };
 
 const getBaseQueryForUser = (user) => {
-    if (user.role === 'admin') return {};
+    if (user.role === 'admin' || user.role === 'citizen') return {};
 
     if (user.role === 'authority') {
         return {
@@ -48,14 +48,6 @@ const getBaseQueryForUser = (user) => {
     }
 
     const query = {};
-    const userLat = user.location?.lat;
-    const userLng = user.location?.lng;
-    if (Number.isFinite(userLat) && Number.isFinite(userLng)) {
-        return query;
-    }
-    if (user.district) query.district = user.district;
-    if (user.place) query.place = user.place;
-    if (!user.district && !user.place) query.reporter = user._id;
     return query;
 };
 
@@ -321,7 +313,7 @@ const getAIReport = async (req, res) => {
             department: req.user.role === 'authority' ? '' : req.query.department,
             incidentType: req.query.incidentType,
             status: req.query.status,
-            radiusKm: clampNumber(req.query.radiusKm, req.user.role === 'citizen' ? 10 : 25),
+            radiusKm: clampNumber(req.query.radiusKm, 25),
         };
 
         const cacheKey = JSON.stringify({
@@ -340,10 +332,6 @@ const getAIReport = async (req, res) => {
         let incidents = await Incident.find(query)
             .populate('assignedAuthority', 'name email department averageRating ratingCount')
             .lean();
-
-        if (req.user.role === 'citizen') {
-            incidents = filterByRadius(incidents, req.user, filters.radiusKm);
-        }
 
         const data = await summarizeAnalytics(incidents, req.user, filters);
         analyticsCache.set(cacheKey, { createdAt: Date.now(), data });

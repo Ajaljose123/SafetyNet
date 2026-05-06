@@ -124,7 +124,7 @@ const AIReports = () => {
         department: '',
         incidentType: '',
         status: '',
-        radiusKm: user?.role === 'citizen' ? '10' : '25',
+        radiusKm: '25',
     });
 
     const reportTitle = 'AI incident intelligence';
@@ -171,7 +171,7 @@ const AIReports = () => {
             department: '',
             incidentType: '',
             status: '',
-            radiusKm: user?.role === 'citizen' ? '10' : '25',
+            radiusKm: '25',
         });
     };
 
