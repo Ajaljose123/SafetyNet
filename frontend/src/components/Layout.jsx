@@ -78,6 +78,7 @@ const Layout = ({ children }) => {
     const getPageTitle = () => {
         switch (location.pathname) {
             case '/overview': return 'System Overview';
+            case '/ai-reports': return 'AI Reports';
             case '/dashboard': 
                 return user?.role === 'citizen' ? 'Home' : 'Live Incident Map';
             case '/report': return 'Report Incident';

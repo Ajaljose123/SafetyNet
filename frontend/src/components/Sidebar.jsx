@@ -18,7 +18,8 @@ import {
     HelpCircle,
     ChevronLeft,
     ChevronRight,
-    Shield
+    Shield,
+    BrainCircuit
 } from 'lucide-react';
 
 const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
@@ -29,6 +30,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
     const adminLinks = [
         { name: 'System Overview', path: '/overview', icon: Home },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Live Incident Map', path: '/dashboard', icon: LayoutDashboard },
         { name: 'Normal Incidents', path: '/dashboard?tab=normal', icon: FileText },
         { name: 'Emergency Alerts', path: '/alerts', icon: AlertTriangle },
@@ -39,6 +41,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
     const authorityLinks = [
         { name: 'My Dashboard', path: '/dashboard', icon: LayoutDashboard },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Assigned Incidents', path: '/dashboard?tab=assigned', icon: FileText },
         { name: 'Emergency Alerts', path: '/alerts', icon: AlertTriangle },
         { name: 'Department Incidents', path: '/dashboard?tab=department', icon: Building2 },
@@ -49,6 +52,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
     const citizenLinks = [
         { name: 'Home', path: '/dashboard', icon: Home },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Report Incident', path: '/report', icon: PlusCircle },
         { name: 'Emergency Request', path: '/alerts', icon: AlertTriangle },
         { name: 'Nearby Help', path: '/nearby-help', icon: MapPin },

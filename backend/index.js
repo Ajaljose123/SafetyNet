@@ -22,6 +22,7 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/incidents', require('./routes/incidentRoutes'));
 app.use('/api/alerts', require('./routes/alertRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/reports', require('./routes/aiReportRoutes'));
 
 app.use(errorHandler);
 
