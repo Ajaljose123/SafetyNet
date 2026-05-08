@@ -176,6 +176,16 @@ const verifyUser = async (req, res) => {
             throw new Error('User not found');
         }
 
+        if (req.user.role === 'authority' && (!user.assignedDepartment || user.assignedDepartment.toString() !== req.user._id.toString())) {
+            res.status(403);
+            throw new Error('Not authorized to verify this user');
+        }
+
+        if (req.user.role === 'admin' && user.role === 'authority' && user.assignedDepartment) {
+            res.status(403);
+            throw new Error('Sub-authorities must be verified by their respective Station Authority, not Admin.');
+        }
+
         user.isVerified = true;
         const updatedUser = await user.save();
 
@@ -204,6 +214,16 @@ const rejectUser = async (req, res) => {
         if (!user) {
             res.status(404);
             throw new Error('User not found');
+        }
+
+        if (req.user.role === 'authority' && (!user.assignedDepartment || user.assignedDepartment.toString() !== req.user._id.toString())) {
+            res.status(403);
+            throw new Error('Not authorized to reject this user');
+        }
+
+        if (req.user.role === 'admin' && user.role === 'authority' && user.assignedDepartment) {
+            res.status(403);
+            throw new Error('Sub-authorities must be rejected by their respective Station Authority, not Admin.');
         }
 
         user.isVerified = false;

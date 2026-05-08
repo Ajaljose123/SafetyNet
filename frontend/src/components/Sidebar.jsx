@@ -30,33 +30,33 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
 
     const adminLinks = [
         { name: 'System Overview', path: '/overview', icon: Home },
-        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Live Incident Map', path: '/dashboard', icon: LayoutDashboard },
         { name: 'Normal Incidents', path: '/dashboard?tab=normal', icon: FileText },
         { name: 'Emergency Alerts', path: '/alerts', icon: AlertTriangle },
         { name: 'Departments', path: '/departments', icon: Building2 },
         { name: 'Worker Management', path: '/users?role=authority', icon: UserCog },
         { name: 'Citizen Management', path: '/users?role=citizen', icon: Users },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
     ];
 
     const authorityLinks = [
         { name: 'My Dashboard', path: '/dashboard', icon: LayoutDashboard },
-        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Assigned Incidents', path: '/dashboard?tab=assigned', icon: FileText },
         { name: 'Emergency Alerts', path: '/alerts', icon: AlertTriangle },
         { name: 'Department Incidents', path: '/dashboard?tab=department', icon: Building2 },
-        { name: 'Manage Workers', path: '/dashboard?tab=workers', icon: Users },
+        { name: 'Manage Workers', path: '/manage-workers', icon: Users },
         { name: 'Reports', path: '/dashboard?tab=resolved', icon: BarChart3 },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Profile Settings', path: '/profile', icon: UserCircle },
     ];
 
     const citizenLinks = [
         { name: 'Home', path: '/dashboard', icon: Home },
-        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Report Incident', path: '/report', icon: PlusCircle },
         { name: 'Emergency Request', path: '/alerts', icon: AlertTriangle },
         { name: 'Nearby Help', path: '/nearby-help', icon: MapPin },
         { name: 'Notifications', path: '/notifications', icon: Bell },
+        { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Profile', path: '/profile', icon: UserCircle },
     ];
 

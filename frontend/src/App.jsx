@@ -19,6 +19,7 @@ import NearbyHelp from './pages/NearbyHelp';
 import Profile from './pages/Profile';
 import Departments from './pages/Departments';
 import AIReports from './pages/AIReports';
+import ManageWorkers from './pages/ManageWorkers';
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
         <Route path="/overview" element={<ProtectedRoute><AdminOverview /></ProtectedRoute>} />
         <Route path="/ai-reports" element={<ProtectedRoute><AIReports /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/manage-workers" element={<ProtectedRoute><ManageWorkers /></ProtectedRoute>} />
         <Route path="/departments" element={<ProtectedRoute><Departments /></ProtectedRoute>} />
         <Route path="/nearby-help" element={<ProtectedRoute><NearbyHelp /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

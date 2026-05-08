@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 // Fix Leaflet default marker icon issue
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -18,11 +19,18 @@ L.Icon.Default.mergeOptions({
     shadowUrl: markerShadow,
 });
 
-const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
+const UserDetailsModal = ({ user, subAuthorities, onClose, onUserVerified }) => {
+    const { user: currentUser } = useAuth();
     const [showRejectReason, setShowRejectReason] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showMapModal, setShowMapModal] = useState(false);
+
+    const isSubAuthority = user.role === 'authority' && user.assignedDepartment;
+    const canVerify = !user.isVerified && (user.idCardDocument || user.role === 'citizen') && !showRejectReason && (
+        (currentUser?.role === 'admin' && !isSubAuthority) ||
+        (currentUser?.role === 'authority' && isSubAuthority && (user.assignedDepartment._id === currentUser._id || user.assignedDepartment === currentUser._id))
+    );
 
     if (!user) return null;
 
@@ -143,7 +151,7 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
 
                         {/* Location Information */}
                         {(user.district || user.place) && (
-                            <div 
+                            <div
                                 className="bg-gray-50 p-4 rounded-lg md:col-span-2 cursor-pointer hover:bg-blue-50 transition-colors border border-transparent hover:border-blue-200 group"
                                 onClick={() => user.location && user.location.lat && user.location.lng && setShowMapModal(true)}
                             >
@@ -157,8 +165,8 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                                     )}
                                 </div>
                                 <p className="text-gray-900 font-medium">
-                                    {user.place && user.district 
-                                        ? `${user.place}, ${user.district}` 
+                                    {user.place && user.district
+                                        ? `${user.place}, ${user.district}`
                                         : user.place || user.district}
                                 </p>
                                 {user.location && user.location.lat && user.location.lng && (
@@ -206,17 +214,16 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                                         <div className="text-xs text-gray-600">out of 5</div>
                                     </div>
                                 </div>
-                                
+
                                 <div className="flex items-center gap-2 mb-3">
                                     <div className="flex">
                                         {[1, 2, 3, 4, 5].map((star) => (
                                             <Star
                                                 key={star}
-                                                className={`w-5 h-5 ${
-                                                    star <= Math.round(user.averageRating || 0)
+                                                className={`w-5 h-5 ${star <= Math.round(user.averageRating || 0)
                                                         ? 'fill-yellow-400 text-yellow-400'
                                                         : 'fill-gray-300 text-gray-300'
-                                                }`}
+                                                    }`}
                                             />
                                         ))}
                                     </div>
@@ -284,6 +291,37 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                             <p className="text-gray-500 text-sm italic">No ID document uploaded yet.</p>
                         )}
                     </div>
+
+                    {/* Sub Authorities List for Admin viewing Station Authority */}
+                    {currentUser?.role === 'admin' && subAuthorities && subAuthorities.length > 0 && (
+                        <div className="bg-gray-50 p-4 rounded-lg">
+                            <div className="flex items-center text-gray-500 mb-3">
+                                <UserCircle className="w-4 h-4 mr-2" />
+                                <span className="text-sm font-medium">Sub-Authorities (Workers)</span>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3">
+                                {subAuthorities.map(worker => (
+                                    <div key={worker._id} className="bg-white border border-gray-200 rounded-lg p-3 flex justify-between items-center">
+                                        <div>
+                                            <p className="font-medium text-gray-900 text-sm">{worker.name}</p>
+                                            <p className="text-xs text-gray-500">{worker.email}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${worker.isVerified ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                                                }`}>
+                                                {worker.isVerified ? 'Verified' : 'Pending'}
+                                            </span>
+                                            {worker.availabilityStatus && (
+                                                <div className="text-xs font-medium text-gray-600 mt-1">
+                                                    {worker.availabilityStatus}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* Footer Actions */}
@@ -329,7 +367,7 @@ const UserDetailsModal = ({ user, onClose, onUserVerified }) => {
                         >
                             Close
                         </button>
-                        {(user.role === 'citizen' || user.role === 'authority') && !user.isVerified && (user.idCardDocument || user.role === 'citizen') && !showRejectReason && (
+                        {canVerify && (
                             <div className="flex gap-2">
                                 <button
                                     onClick={handleRejectClick}

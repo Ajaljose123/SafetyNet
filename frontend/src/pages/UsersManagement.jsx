@@ -174,6 +174,7 @@ const UsersManagement = () => {
             {selectedUser && (
                 <UserDetailsModal
                     user={selectedUser}
+                    subAuthorities={users.filter(u => u.assignedDepartment && (u.assignedDepartment._id === selectedUser._id || u.assignedDepartment === selectedUser._id))}
                     onClose={() => setSelectedUser(null)}
                     onUserVerified={fetchUsers}
                 />

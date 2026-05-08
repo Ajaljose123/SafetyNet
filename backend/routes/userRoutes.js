@@ -30,10 +30,10 @@ router.route('/profile')
     .put(protect, authorize('citizen', 'authority'), optionalUpload, updateProfile);
 
 router.route('/:id/verify')
-    .put(protect, authorize('admin'), verifyUser);
+    .put(protect, authorize('admin', 'authority'), verifyUser);
 
 router.route('/:id/reject')
-    .put(protect, authorize('admin'), rejectUser);
+    .put(protect, authorize('admin', 'authority'), rejectUser);
 
 router.route('/:id/role')
     .put(protect, authorize('admin'), updateUserRole);

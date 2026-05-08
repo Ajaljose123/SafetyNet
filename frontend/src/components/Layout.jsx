@@ -132,7 +132,7 @@ const Layout = ({ children }) => {
             
             <div className="flex-1 flex flex-col w-full">
                 {/* Top Navbar */}
-                <header className={`h-16 px-6 flex items-center justify-between border-b ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm z-10`}>
+                <header className={`h-16 px-6 flex items-center justify-between border-b ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm z-[100]`}>
                     
                     {/* Left: Mobile Menu & Page Title */}
                     <div className="flex items-center gap-4">
@@ -188,7 +188,7 @@ const Layout = ({ children }) => {
                         </button>
 
                         {/* User Profile Dropdown */}
-                        <div className="relative">
+                        <div className={`relative ${showProfileDropdown ? 'z-[1001]' : ''}`}>
                             <button 
                                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
                                 className="flex items-center gap-3 pl-2 pr-1 py-1 rounded-full hover:bg-slate-100 transition-colors"
@@ -205,25 +205,31 @@ const Layout = ({ children }) => {
 
                             {/* Dropdown Menu */}
                             {showProfileDropdown && (
-                                <div className="absolute right-0 mt-2 w-48 rounded-xl shadow-lg border py-1 z-50 bg-white border-slate-200">
-                                    <div className="px-4 py-3 border-b border-slate-200">
-                                        <p className="text-sm font-medium">{user.name}</p>
-                                        <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                                        <span className="inline-block mt-2 text-[10px] uppercase tracking-wider font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md">
+                                <div className={`absolute right-0 mt-2 w-52 rounded-xl shadow-xl border py-1 z-[1000] ${isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-900'} animate-in fade-in zoom-in duration-200`}>
+                                    <div className={`px-4 py-3 border-b ${isDarkMode ? 'border-slate-700' : 'border-slate-200'}`}>
+                                        <p className="text-sm font-bold truncate">{user.name}</p>
+                                        <p className={`text-xs truncate ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>{user.email}</p>
+                                        <span className={`inline-block mt-2 text-[10px] uppercase tracking-wider font-black px-2 py-0.5 rounded-md ${
+                                            isDarkMode ? 'bg-blue-900/40 text-blue-400 border border-blue-800/50' : 'bg-blue-50 text-blue-700 border border-blue-100'
+                                        }`}>
                                             {user.role}
                                         </span>
                                     </div>
                                     <Link 
                                         to="/profile" 
                                         onClick={() => setShowProfileDropdown(false)}
-                                        className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-slate-50"
+                                        className={`flex items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
+                                            isDarkMode ? 'hover:bg-slate-700/50 text-slate-300' : 'hover:bg-slate-50 text-slate-700'
+                                        }`}
                                     >
-                                        <User className="w-4 h-4 text-slate-400" />
+                                        <User className={`w-4 h-4 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`} />
                                         Profile Settings
                                     </Link>
                                     <button 
                                         onClick={handleLogout}
-                                        className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-slate-50"
+                                        className={`w-full flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors border-t ${
+                                            isDarkMode ? 'border-slate-700 hover:bg-red-900/10 text-red-400' : 'border-slate-100 hover:bg-red-50 text-red-600'
+                                        }`}
                                     >
                                         <LogOut className="w-4 h-4" />
                                         Logout

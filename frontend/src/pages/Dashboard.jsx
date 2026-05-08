@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import { MapPin, Clock, CheckCircle, UserCircle, Upload, X, Shield, ShieldAlert, ShieldCheck, Search, Filter, Activity, AlertTriangle, FileText, Navigation, ArrowRight, AlertOctagon, Star, Phone, Building2 } from 'lucide-react';
+import { MapPin, Clock, CheckCircle, UserCircle, Upload, X, Shield, ShieldAlert, ShieldCheck, Search, Filter, Activity, AlertTriangle, FileText, Navigation, ArrowRight, ArrowLeft, AlertOctagon, Star, Phone, Building2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { MapContainer, TileLayer, Marker, useMap, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -568,10 +568,11 @@ const Dashboard = () => {
     };
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex justify-between items-center bg-white p-6 rounded-lg shadow-sm">
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
+        <div className="relative">
+            <div className={`space-y-6 ${selectedIncident ? 'hidden' : 'block'}`}>
+                {/* Header */}
+                <div className="flex justify-between items-center bg-white p-6 rounded-lg shadow-sm">
+                    <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
                     {currentUser.role === 'citizen' ? 'My Dashboard' : 'All Incidents'}
                     {currentUser.role === 'authority' && (
                         <span className="flex items-center text-sm ml-2">
@@ -1092,16 +1093,6 @@ const Dashboard = () => {
                             <Building2 className="w-5 h-5" />
                             <span className="text-md">Dept Incidents</span>
                         </button>
-                        <button
-                            onClick={() => navigate('/dashboard?tab=workers')}
-                            className={`flex-1 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-bold transition-all duration-300 ${activeTab === 'workers'
-                                ? 'bg-purple-600 text-white shadow-lg shadow-purple-200 translate-y-[-2px]'
-                                : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'
-                                }`}
-                        >
-                            <UserCircle className="w-5 h-5" />
-                            <span className="text-md">Workers</span>
-                        </button>
                     </>
                 ) : null}
                 <button
@@ -1127,54 +1118,7 @@ const Dashboard = () => {
             </div>
 
             <div className="flex flex-col gap-4">
-                {activeTab === 'workers' ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {departmentWorkers.length > 0 ? (
-                            departmentWorkers.map(worker => (
-                                <div key={worker._id} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col hover:shadow-md transition-shadow">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-12 h-12 rounded-full bg-slate-100 border-2 border-white shadow-sm flex items-center justify-center text-lg font-black text-purple-600">
-                                                {worker.name?.charAt(0).toUpperCase()}
-                                            </div>
-                                            <div>
-                                                <h3 className="font-bold text-slate-900">{worker.name}</h3>
-                                                <p className="text-xs text-slate-500 font-medium">{worker.department} Department</p>
-                                            </div>
-                                        </div>
-                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${worker.availabilityStatus === 'Available' ? 'bg-green-100 text-green-700' :
-                                                worker.availabilityStatus === 'Busy' ? 'bg-red-100 text-red-700' :
-                                                    'bg-gray-100 text-gray-700'
-                                            }`}>
-                                            {worker.availabilityStatus || 'Offline'}
-                                        </span>
-                                    </div>
-                                    {worker.availabilityStatus === 'Busy' && worker.currentIncident && (
-                                        <div className="mt-auto bg-orange-50 border border-orange-100 rounded-xl p-3">
-                                            <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest mb-1">Current Case</p>
-                                            <p className="text-sm font-bold text-slate-800 truncate">{worker.currentIncident.description}</p>
-                                            <div className="flex items-center gap-2 mt-2">
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-white border border-slate-200 text-slate-600 uppercase tracking-wider">
-                                                    {worker.currentIncident.type}
-                                                </span>
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black bg-blue-50 border border-blue-100 text-blue-700 uppercase tracking-wider">
-                                                    {worker.currentIncident.status}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            ))
-                        ) : (
-                            <div className="col-span-full py-12 text-center">
-                                <UserCircle className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-                                <h3 className="text-lg font-bold text-slate-900 mb-1">No Workers Found</h3>
-                                <p className="text-slate-500 font-medium">There are no workers registered under your department yet.</p>
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    sortedFilteredIncidents
+                {sortedFilteredIncidents
                         .filter(incident => {
                             if (activeTab === 'assigned') return incident.assignedAuthority?._id === currentUser?._id;
                             if (activeTab === 'department') return incident.targetDepartment === currentUser?.department;
@@ -1183,11 +1127,15 @@ const Dashboard = () => {
                         })
                         .map((incident) => {
                             const isAssignedAuthority = currentUser.role === 'authority' && incident.assignedAuthority?._id === currentUser._id;
+                            const assignedDeptId = incident.assignedAuthority?.assignedDepartment?._id || incident.assignedAuthority?.assignedDepartment;
+                            const isOtherUserCase = currentUser.role === 'authority' && incident.assignedAuthority && incident.assignedAuthority._id !== currentUser._id && assignedDeptId !== currentUser._id;
 
                             return (
                                 <div
                                     key={incident._id}
                                     onClick={() => {
+                                        if (isOtherUserCase) return; // Prevent selection for other users' cases
+
                                         if (isAssignedAuthority && ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status)) {
                                             navigate(`/incident/${incident._id}/workflow`);
                                         } else {
@@ -1197,7 +1145,7 @@ const Dashboard = () => {
                                             }
                                         }
                                     }}
-                                    className="bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border border-slate-100 hover:border-blue-300 p-5 cursor-pointer group"
+                                    className={`bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border border-slate-100 hover:border-blue-300 p-5 group ${isOtherUserCase ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'}`}
                                 >
                                     <div className="flex flex-col lg:flex-row lg:items-center gap-6">
                                         {/* Left Section: Type, Title & Metadata */}
@@ -1272,7 +1220,7 @@ const Dashboard = () => {
                                                         <ArrowRight className="w-4 h-4 ml-2 group-hover/btn:translate-x-1 transition-transform" />
                                                     </button>
                                                 ) : (
-                                                    <button className="px-6 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-all font-black text-sm">
+                                                    <button className={`px-6 py-3 rounded-xl transition-all font-black text-sm ${isOtherUserCase ? 'bg-slate-50 text-slate-400' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
                                                         Details
                                                     </button>
                                                 )}
@@ -1288,47 +1236,62 @@ const Dashboard = () => {
                                 </div>
                             );
                         })
-                )}
+                }
+            </div>
+            {sortedFilteredIncidents.length === 0 && (
+                <div className="text-center py-12 bg-white rounded-lg shadow-sm">
+                    <MapPin className="mx-auto h-12 w-12 text-gray-400" />
+                    <h3 className="mt-2 text-lg font-medium text-gray-900">No incidents found</h3>
+                    <p className="mt-1 text-gray-500">There are no incidents matching your criteria.</p>
+                </div>
+            )}
+            
             </div>
 
-            {/* Incident Details Modal */}
+            {/* Incident Details Inline View */}
             {selectedIncident && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto relative">
-                        <button
-                            onClick={() => setSelectedIncident(null)}
-                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 bg-gray-100 p-1 rounded-full transition-colors"
-                        >
-                            <X className="w-6 h-6" />
-                        </button>
-
-                        <div className="p-6">
-                            <div className="flex justify-between items-start mb-6 pr-8">
-                                <h2 className="text-2xl font-bold text-gray-900 border-l-4 border-blue-500 pl-3">
+                <div className="bg-slate-50 animate-in fade-in slide-in-from-bottom-4 duration-300 -m-6 min-h-[calc(100vh-4rem)] flex flex-col">
+                        {/* Sticky Header */}
+                        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-lg border-b border-slate-200 shadow-sm px-4 md:px-8 py-4 flex items-center justify-between">
+                            <div className="flex items-center gap-4 w-full">
+                                <button
+                                    onClick={() => setSelectedIncident(null)}
+                                    className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition-colors font-semibold"
+                                >
+                                    <ArrowLeft className="w-5 h-5" />
+                                    <span className="hidden sm:inline">Back to Dashboard</span>
+                                </button>
+                                <div className="h-6 w-px bg-slate-300 hidden sm:block"></div>
+                                <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight flex-1">
                                     Incident Details
                                 </h2>
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${statusColors[selectedIncident.status]}`}>
+                                <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest shadow-sm border ${statusColors[selectedIncident.status] || 'bg-slate-100 text-slate-800 border-slate-200'}`}>
                                     {selectedIncident.status}
                                 </span>
                             </div>
+                        </div>
 
-                            <div className="space-y-6">
+                        <div className="flex-1 w-full p-4 md:p-8 pb-20">
+                            <div className="space-y-8">
                                 {/* Core Info */}
-                                <div className="bg-gray-50 p-4 rounded-lg">
-                                    <div className="flex gap-2 mb-3 flex-wrap">
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
+                                    <div className="flex gap-2 mb-6 flex-wrap">
+                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
                                             {selectedIncident.type}
                                         </span>
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-100">
                                             {selectedIncident.targetDepartment || 'General'} Department
                                         </span>
                                     </div>
+                                    <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-6 leading-tight">
+                                        {selectedIncident.description}
+                                    </h1>
                                     {/* Highlighted Timestamp */}
-                                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3 flex items-center">
-                                        <Clock className="w-5 h-5 text-amber-600 mr-3" />
+                                    <div className="bg-slate-50 border border-slate-100 rounded-xl p-5 flex items-center shadow-inner">
+                                        <Clock className="w-6 h-6 text-slate-400 mr-4" />
                                         <div>
-                                            <p className="text-xs text-amber-700 font-medium uppercase tracking-wide">Reported On</p>
-                                            <p className="text-lg font-bold text-amber-900">
+                                            <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-1">Reported On</p>
+                                            <p className="text-lg font-bold text-slate-800">
                                                 {new Date(selectedIncident.createdAt).toLocaleString('en-US', {
                                                     weekday: 'long',
                                                     year: 'numeric',
@@ -1341,19 +1304,18 @@ const Dashboard = () => {
                                             </p>
                                         </div>
                                     </div>
-                                    <p className="text-gray-800 mt-2 whitespace-pre-wrap">{selectedIncident.description}</p>
                                 </div>
 
                                 {/* Location & Place Name Grid */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
                                     {/* Map Section */}
-                                    <div className="border border-gray-200 p-4 rounded-lg">
-                                        <h3 className="text-sm font-semibold text-gray-500 mb-2 flex items-center">
-                                            <MapPin className="w-4 h-4 mr-2" />
+                                    <div className="lg:col-span-3 bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
+                                        <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center">
+                                            <MapPin className="w-5 h-5 mr-2 text-blue-600" />
                                             Incident Location
                                         </h3>
                                         {/* Map */}
-                                        <div className="h-48 rounded-lg overflow-hidden border border-gray-300 mb-2">
+                                        <div className="h-80 md:h-[400px] rounded-xl overflow-hidden border border-slate-200 mb-4 shadow-inner">
                                             <MapContainer
                                                 center={[selectedIncident.location.lat, selectedIncident.location.lng]}
                                                 zoom={15}
@@ -1373,15 +1335,15 @@ const Dashboard = () => {
                                                 </Marker>
                                             </MapContainer>
                                         </div>
-                                        <div className="text-xs font-mono bg-gray-50 p-2 rounded text-gray-600">
-                                            Lat: {selectedIncident.location.lat.toFixed(6)}, Lng: {selectedIncident.location.lng.toFixed(6)}
+                                        <div className="text-xs font-mono bg-slate-50 border border-slate-100 p-3 rounded-lg text-slate-600 flex items-center justify-center font-medium tracking-wider">
+                                            LAT: {selectedIncident.location.lat.toFixed(6)} &nbsp;|&nbsp; LNG: {selectedIncident.location.lng.toFixed(6)}
                                         </div>
                                     </div>
 
                                     {/* Place Name & Assignment Section */}
-                                    <div className="space-y-4">
+                                    <div className="lg:col-span-2 space-y-6">
                                         {/* Location Name */}
-                                        <div className="bg-white p-4 rounded-lg">
+                                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                                             <div className="flex items-center justify-between mb-2">
                                                 <h3 className="text-sm font-semibold text-gray-500 flex items-center">
                                                     <Navigation className="w-4 h-4 mr-2" />
@@ -1437,8 +1399,8 @@ const Dashboard = () => {
 
                                         {/* Department Authority Assignment */}
                                         {(currentUser.role === 'admin' || currentUser.role === 'authority') && (
-                                            <div className="border border-blue-200 p-4 rounded-lg bg-blue-50">
-                                                <h3 className="text-sm font-semibold text-blue-800 mb-3 flex items-center">
+                                            <div className="border border-blue-200 p-6 rounded-2xl bg-blue-50/50 shadow-sm">
+                                                <h3 className="text-sm font-bold text-blue-900 mb-4 flex items-center tracking-wide uppercase">
                                                     <Shield className="w-4 h-4 mr-2" />
                                                     Assign to Department Authority
                                                 </h3>
@@ -1974,7 +1936,6 @@ const Dashboard = () => {
                             </div>
                         </div>
                     </div>
-                </div>
             )}
             {/* Rejection Reason Modal */}
             {showRejectionModal && selectedIncident && (
@@ -2068,13 +2029,6 @@ const Dashboard = () => {
             )}
 
 
-            {sortedFilteredIncidents.length === 0 && (
-                <div className="text-center py-12 bg-white rounded-lg shadow-sm">
-                    <MapPin className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-lg font-medium text-gray-900">No incidents found</h3>
-                    <p className="mt-1 text-gray-500">There are no incidents matching your criteria.</p>
-                </div>
-            )}
         </div>
     );
 };
