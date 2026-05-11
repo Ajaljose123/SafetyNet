@@ -54,7 +54,7 @@ const STATUS_OPTIONS = [
 const reportMenu = [
     { id: 'frequency', label: 'Frequently Occurring Incidents', icon: Flame },
     { id: 'locations', label: 'Dangerous Locations Detection', icon: MapPinned },
-    { id: 'solved', label: 'Most Solved Cases by Location', icon: CheckCircle2 },
+    { id: 'reported', label: 'Most Reported Cases by Location', icon: ShieldAlert },
     { id: 'prediction', label: 'Incident Trend Prediction', icon: TrendingUp },
     { id: 'departments', label: 'Department-wise Analysis', icon: Building2 },
 ];
@@ -64,11 +64,13 @@ const emptyReport = {
     frequency: [],
     typeDistribution: [],
     hotspots: [],
-    solvedByLocation: [],
+    mostReportedByLocation: [],
     trend: [],
     prediction: {},
     departments: [],
     workerPerformance: [],
+    topRatedWorkers: [],
+    perfectAuthority: null,
     recommendations: [],
     scope: {},
 };
@@ -476,21 +478,21 @@ const AIReports = () => {
                     ) : <EmptyState text="No dangerous location data available for this report." />}
                 </Panel>
 
-                <Panel id="solved" title="Most Solved Cases by Location">
-                    {report.solvedByLocation.length ? (
+                <Panel id="reported" title="Most Reported Cases by Location">
+                    {report.mostReportedByLocation.length ? (
                         <div className="h-80">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={report.solvedByLocation}>
+                                <BarChart data={report.mostReportedByLocation}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                     <XAxis dataKey="location" interval={0} angle={-12} textAnchor="end" height={70} />
                                     <YAxis allowDecimals={false} />
                                     <Tooltip />
-                                    <Bar dataKey="solved" name="Solved cases" fill="#16a34a" radius={[6, 6, 0, 0]} />
-                                    <Bar dataKey="successRate" name="Success rate" fill="#0891b2" radius={[6, 6, 0, 0]} />
+                                    <Bar dataKey="count" name="Total Reports" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                                    <Bar dataKey="successRate" name="Solve Rate %" fill="#16a34a" radius={[6, 6, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
-                    ) : <EmptyState text="No solved-case location data for the selected scope." />}
+                    ) : <EmptyState text="No report data for the selected scope." />}
                 </Panel>
 
                 <Panel id="prediction" title="Incident Trend Prediction">
@@ -529,6 +531,66 @@ const AIReports = () => {
                 </Panel>
 
                 <Panel id="departments" title="Department-wise Analysis">
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
+                        <div className="bg-slate-50 rounded-xl p-5 border border-slate-200">
+                            <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+                                <Target className="w-4 h-4 text-blue-600" />
+                                Perfect Authority for Case Resolution
+                            </h3>
+                            {report.perfectAuthority ? (
+                                <div className="flex items-center gap-4">
+                                    <div className="h-14 w-14 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xl">
+                                        {report.perfectAuthority.worker.charAt(0)}
+                                    </div>
+                                    <div>
+                                        <p className="font-semibold text-slate-900 text-lg">{report.perfectAuthority.worker}</p>
+                                        <p className="text-sm text-slate-500">{report.perfectAuthority.department}</p>
+                                        <div className="mt-2 flex items-center gap-3">
+                                            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
+                                                {report.perfectAuthority.successRate}% Success Rate
+                                            </span>
+                                            {report.perfectAuthority.specialRating && (
+                                                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 flex items-center gap-1">
+                                                    <BrainCircuit className="w-3 h-3" />
+                                                    {report.perfectAuthority.specialRating}
+                                                </span>
+                                            )}
+                                            <span className="text-xs text-slate-500">
+                                                {report.perfectAuthority.solved} cases solved
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-slate-500 italic">No top performing authority identified in this scope.</p>
+                            )}
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl p-5 border border-slate-200">
+                            <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+                                <Activity className="w-4 h-4 text-amber-600" />
+                                Most Rated Workers by Department
+                            </h3>
+                            <div className="space-y-3 max-h-40 overflow-y-auto pr-2 custom-scrollbar">
+                                {report.topRatedWorkers.length ? report.topRatedWorkers.map((worker) => (
+                                    <div key={worker.department} className="flex items-center justify-between gap-3 text-sm">
+                                        <div className="min-w-0">
+                                            <p className="font-medium text-slate-900 truncate">{worker.name}</p>
+                                            <p className="text-xs text-slate-500">{worker.department}</p>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span className="font-bold text-slate-900">{worker.rating.toFixed(1)}</span>
+                                            <div className="flex text-amber-400">
+                                                {'★'.repeat(Math.round(worker.rating))}
+                                            </div>
+                                            <span className="text-xs text-slate-400">({worker.count})</span>
+                                        </div>
+                                    </div>
+                                )) : <p className="text-sm text-slate-500 italic">No ratings data available.</p>}
+                            </div>
+                        </div>
+                    </div>
+
                     {report.departments.length ? (
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                             <div className="h-80">
@@ -549,10 +611,19 @@ const AIReports = () => {
                                 {(report.workerPerformance.length ? report.workerPerformance : report.departments).slice(0, 6).map((item) => (
                                     <div key={item.worker || item.department} className="border border-slate-200 rounded-lg p-3">
                                         <div className="flex items-center justify-between gap-3">
-                                            <p className="font-medium text-slate-900">{item.worker || item.department}</p>
+                                            <div className="flex items-center gap-2">
+                                                <p className="font-medium text-slate-900">{item.worker || item.department}</p>
+                                                {item.specialRating && (
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 border border-blue-100">
+                                                        <BrainCircuit className="w-2.5 h-2.5" />
+                                                        Hero
+                                                    </span>
+                                                )}
+                                            </div>
                                             <span className="text-xs font-semibold px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">{item.successRate}% solved</span>
                                         </div>
                                         <p className="mt-2 text-sm text-slate-500">{item.assigned || item.total} total cases, {item.pending} pending</p>
+                                        {item.specialRating && <p className="mt-1 text-[11px] font-medium text-blue-600 italic">{item.specialRating}</p>}
                                     </div>
                                 ))}
                             </div>

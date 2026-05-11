@@ -45,7 +45,6 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }) => {
         { name: 'Emergency Alerts', path: '/alerts', icon: AlertTriangle },
         { name: 'Department Incidents', path: '/dashboard?tab=department', icon: Building2 },
         { name: 'Manage Workers', path: '/manage-workers', icon: Users },
-        { name: 'Reports', path: '/dashboard?tab=resolved', icon: BarChart3 },
         { name: 'AI Reports', path: '/ai-reports', icon: BrainCircuit },
         { name: 'Profile Settings', path: '/profile', icon: UserCircle },
     ];

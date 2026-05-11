@@ -81,6 +81,8 @@ const Dashboard = () => {
     const [selectedIncident, setSelectedIncident] = useState(null);
     const [currentUser, setCurrentUser] = useState(user); // Local state for fresh user data
     const [departmentWorkers, setDepartmentWorkers] = useState([]);
+    const lastUrlIncidentId = useRef(null);
+
 
     // Emergency Alert State
     const [alertType, setAlertType] = useState('Immediate Threat');
@@ -279,7 +281,7 @@ const Dashboard = () => {
         const params = new URLSearchParams(location.search);
         const incidentId = params.get('incidentId');
         
-        if (incidentId && (!selectedIncident || selectedIncident._id !== incidentId)) {
+        if (incidentId && incidentId !== lastUrlIncidentId.current) {
             const findAndSelect = async () => {
                 let incident = incidents.find(i => i._id === incidentId);
                 
@@ -295,6 +297,7 @@ const Dashboard = () => {
                 }
 
                 if (incident) {
+                    lastUrlIncidentId.current = incidentId;
                     setSelectedIncident(incident);
                     // Clear status filter to ensure context is clear
                     if (statusFilter) setStatusFilter('');
@@ -314,8 +317,13 @@ const Dashboard = () => {
                 }
             };
             findAndSelect();
+        } else if (!incidentId && lastUrlIncidentId.current) {
+            // URL parameter cleared, so clear local state
+            lastUrlIncidentId.current = null;
+            setSelectedIncident(null);
         }
-    }, [location.search, incidents, currentUser, statusFilter, selectedIncident]);
+    }, [location.search, incidents, currentUser, statusFilter]);
+
 
     useEffect(() => {
         if (currentUser.role === 'admin') {
@@ -1337,7 +1345,10 @@ const Dashboard = () => {
                         <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-lg border-b border-slate-200 shadow-sm px-4 md:px-8 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-4 w-full">
                                 <button
-                                    onClick={() => setSelectedIncident(null)}
+                                    onClick={() => {
+                                        setSelectedIncident(null);
+                                        navigate('/dashboard', { replace: true });
+                                    }}
                                     className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition-colors font-semibold"
                                 >
                                     <ArrowLeft className="w-5 h-5" />

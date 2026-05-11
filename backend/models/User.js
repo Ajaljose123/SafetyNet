@@ -93,9 +93,20 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['Available', 'Busy', 'Offline'],
     default: 'Available'
+  },
+  emergencyResolutionsCount: {
+    type: Number,
+    default: 0
   }
 }, {
   timestamps: true
+});
+
+// Automatically update name for Sub Authorities
+userSchema.pre('save', async function () {
+  if (this.assignedDepartment && this.email && this.email.toLowerCase().endsWith('@safetynet.com')) {
+    this.name = this.email.toLowerCase().split('@safetynet.com')[0];
+  }
 });
 
 // Encrypt password using bcrypt

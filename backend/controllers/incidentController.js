@@ -107,14 +107,22 @@ const getIncidents = async (req, res) => {
             // Citizens only see their incidents
             query.reporter = req.user._id;
         } else if (req.user.role === 'authority') {
-            // Authorities see incidents assigned to them, 
-            // incidents where they were called for assistance,
-            // OR all incidents in their specific department
-            query.$or = [
-                { assignedAuthority: req.user._id },
-                { 'calledAuthorities.authority': req.user._id },
-                { targetDepartment: req.user.department }
-            ];
+            if (!req.user.assignedDepartment) {
+                // Main authorities (stations) can see all incidents in their department
+                // and any where they were explicitly called for assistance
+                query.$or = [
+                    { targetDepartment: req.user.department },
+                    { assignedAuthority: req.user._id },
+                    { 'calledAuthorities.authority': req.user._id }
+                ];
+            } else {
+                // Sub-authorities (workers) ONLY see incidents assigned to them 
+                // OR where they were called for assistance
+                query.$or = [
+                    { assignedAuthority: req.user._id },
+                    { 'calledAuthorities.authority': req.user._id }
+                ];
+            }
         }
 
         // Allow filtering by status
@@ -590,12 +598,21 @@ const markIncidentResolved = async (req, res) => {
         }
 
         incident.status = 'Resolved';
-
         const updatedIncident = await incident.save();
 
-        // Mark worker as available
+        // Mark worker as available and update emergency performance if applicable
         if (incident.assignedAuthority) {
-            await User.findByIdAndUpdate(incident.assignedAuthority, { availabilityStatus: 'Available' });
+            // If this was an emergency, increment their hero count
+            if (incident.isEmergency) {
+                await User.findByIdAndUpdate(incident.assignedAuthority, { 
+                    $inc: { emergencyResolutionsCount: 1 },
+                    availabilityStatus: 'Available'
+                });
+            } else {
+                await User.findByIdAndUpdate(incident.assignedAuthority, { 
+                    availabilityStatus: 'Available' 
+                });
+            }
         }
 
         // Notify the citizen that their incident is resolved

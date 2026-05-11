@@ -264,7 +264,13 @@ const summarizeAnalytics = async (incidents, user, filters) => {
                 successRate: 0,
             };
             stats.assigned += 1;
-            if (SOLVED_STATUSES.has(incident.status)) stats.solved += 1;
+            stats.lifetimeEmergencyCount = authority.emergencyResolutionsCount || 0;
+            if (SOLVED_STATUSES.has(incident.status)) {
+                stats.solved += 1;
+                if (incident.isEmergency) {
+                    stats.emergencySolvedCount = (stats.emergencySolvedCount || 0) + 1;
+                }
+            }
             if (PENDING_STATUSES.has(incident.status)) stats.pending += 1;
             assignedCounts.set(key, stats);
         });
@@ -272,10 +278,31 @@ const summarizeAnalytics = async (incidents, user, filters) => {
             .map((item) => ({
                 ...item,
                 successRate: item.assigned ? Math.round((item.solved / item.assigned) * 100) : 0,
+                specialRating: (item.emergencySolvedCount > 0 || item.lifetimeEmergencyCount > 0) 
+                    ? `Emergency Hero (x${Math.max(item.emergencySolvedCount || 0, item.lifetimeEmergencyCount || 0)})` 
+                    : null
             }))
             .sort((a, b) => b.solved - a.solved)
             .slice(0, 8);
     }
+
+    const mostReportedByLocation = Array.from(locationRiskMap.values())
+        .map((item) => ({
+            location: item.location,
+            count: item.incidents,
+            successRate: solvedLocationMap.get(item.location) 
+                ? Math.round((solvedLocationMap.get(item.location) / item.incidents) * 100)
+                : 0
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
+    const perfectAuthority = workerPerformance.length > 0 
+        ? [...workerPerformance].sort((a, b) => {
+            if (b.successRate !== a.successRate) return b.successRate - a.successRate;
+            return b.solved - a.solved;
+        })[0]
+        : null;
 
     return {
         scope: {
@@ -295,11 +322,12 @@ const summarizeAnalytics = async (incidents, user, filters) => {
         frequency: typeFrequency,
         typeDistribution,
         hotspots,
-        solvedByLocation,
+        mostReportedByLocation,
         trend,
         prediction,
         departments: departmentAnalysis,
         workerPerformance,
+        perfectAuthority,
         recommendations: buildRecommendations(user.role, prediction, hotspots, typeFrequency),
         generatedAt: new Date().toISOString(),
     };
@@ -342,7 +370,31 @@ const getAIReport = async (req, res) => {
             .populate('assignedAuthority', 'name email department averageRating ratingCount')
             .lean();
 
+        const topRatedWorkers = await User.find({ 
+            role: 'authority', 
+            ratingCount: { $gt: 0 },
+            department: { $ne: '' }
+        })
+        .sort({ averageRating: -1, ratingCount: -1 })
+        .limit(20)
+        .lean();
+
+        // Group by department to find the top one for each
+        const workersByDept = {};
+        topRatedWorkers.forEach(w => {
+            if (!workersByDept[w.department]) {
+                workersByDept[w.department] = {
+                    name: w.name,
+                    rating: w.averageRating,
+                    count: w.ratingCount,
+                    department: w.department
+                };
+            }
+        });
+
         const data = await summarizeAnalytics(incidents, req.user, filters);
+        data.topRatedWorkers = Object.values(workersByDept);
+
         analyticsCache.set(cacheKey, { createdAt: Date.now(), data });
 
         return res.status(200).json({ ...data, cache: 'miss' });

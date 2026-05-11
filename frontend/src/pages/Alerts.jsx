@@ -17,6 +17,7 @@ const Alerts = () => {
     const [acceptedIncidents, setAcceptedIncidents] = useState({});
     const [locationDetails, setLocationDetails] = useState({});
     const [incidentStatuses, setIncidentStatuses] = useState({});
+    const [reviewedAlerts, setReviewedAlerts] = useState({});
 
     const fetchAlerts = async () => {
         try {
@@ -80,7 +81,10 @@ const Alerts = () => {
                             statuses[alert._id] = {
                                 status: incidentToShow.status,
                                 updatedAt: incidentToShow.updatedAt,
-                                _id: incidentToShow._id
+                                _id: incidentToShow._id,
+                                authorityReport: incidentToShow.authorityReport,
+                                finalResolutionReport: incidentToShow.finalResolutionReport,
+                                targetDepartment: incidentToShow.targetDepartment
                             };
                         }
                     }
@@ -209,6 +213,11 @@ const Alerts = () => {
         );
         const countdownKey = `${alert._id}-${assignmentIndex}`;
         const countdown = countdowns[countdownKey];
+
+        // NEW: Check if anyone else in the same department has already accepted
+        const isDeptTaken = alert.assignedAuthorities?.some(
+            a => a.department === userAssignment?.department && a.accepted === true
+        );
 
         // Find the incident for this alert. Prioritize the one just accepted, then the one from our status map.
         const createdIncident = acceptedIncidents[alert._id] || (incidentStatuses[alert._id] ? { _id: incidentStatuses[alert._id]._id } : null);
@@ -408,7 +417,7 @@ const Alerts = () => {
                     {/* Action Section */}
                     {alert.status === 'Active' && (
                         <div className="border-t border-gray-200 pt-4 mt-4">
-                            {isAssigned && !isAccepted && countdown && !countdown.expired && (
+                            {isAssigned && !isAccepted && !isDeptTaken && countdown && !countdown.expired && (
                                 <div className="mb-3">
                                     <div className="flex items-center justify-between mb-2">
                                         <span className="text-xs font-semibold text-red-600 uppercase">
@@ -431,7 +440,7 @@ const Alerts = () => {
                             {isAccepted && createdIncident && (
                                 <Link
                                     to={`/incident/${createdIncident._id}/workflow`}
-                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2"
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 mb-3"
                                 >
                                     <Briefcase className="w-4 h-4" />
                                     Go to Workflow
@@ -439,14 +448,72 @@ const Alerts = () => {
                                 </Link>
                             )}
 
+                            {/* Admin Report Review Section */}
+                            {user.role === 'admin' && incidentStatuses[alert._id] && (incidentStatuses[alert._id].status === 'Report Submitted' || incidentStatuses[alert._id].status === 'Resolved') && (
+                                <div className="mb-4 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                                    <h6 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1">
+                                        <FileText className="w-3 h-3" />
+                                        Authority Report Review
+                                    </h6>
+                                    
+                                    {incidentStatuses[alert._id].authorityReport?.summary ? (
+                                        <div className="space-y-2">
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-700">Summary:</p>
+                                                <p className="text-xs text-slate-600 line-clamp-2">{incidentStatuses[alert._id].authorityReport.summary}</p>
+                                            </div>
+                                            {incidentStatuses[alert._id].authorityReport.document && (
+                                                <a 
+                                                    href={`${api.defaults.baseURL.replace('/api', '')}/${incidentStatuses[alert._id].authorityReport.document}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1 text-[10px] text-blue-600 font-bold hover:underline"
+                                                >
+                                                    <FileText className="w-3 h-3" />
+                                                    View Full Document
+                                                </a>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <p className="text-[11px] text-slate-500 italic">No detailed report content provided yet.</p>
+                                    )}
+
+                                    <Link
+                                        to={`/incident/${incidentStatuses[alert._id]._id}/workflow`}
+                                        className="mt-3 w-full inline-flex items-center justify-center gap-1 text-[11px] font-bold text-indigo-600 py-1.5 border border-indigo-100 rounded bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                                    >
+                                        Inspect Full Workflow & Evidence
+                                        <ArrowRight className="w-3 h-3" />
+                                    </Link>
+
+                                    <div className="mt-3 pt-3 border-t border-slate-200">
+                                        <label className="flex items-center gap-2 cursor-pointer group">
+                                            <div className="relative flex items-center justify-center">
+                                                <input 
+                                                    type="checkbox" 
+                                                    id={`review-${alert._id}`}
+                                                    checked={!!reviewedAlerts[alert._id]} 
+                                                    onChange={(e) => setReviewedAlerts(prev => ({...prev, [alert._id]: e.target.checked}))}
+                                                    className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-slate-300 bg-white transition-all checked:border-blue-600 checked:bg-blue-600 focus:outline-none"
+                                                />
+                                                <Check className="pointer-events-none absolute h-3 w-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
+                                            </div>
+                                            <span className="text-[11px] font-bold text-slate-700 group-hover:text-blue-600 transition-colors">
+                                                Confirm report review completed
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Only Admin can mark alert as resolved, but only if incident is resolved */}
                             {user.role === 'admin' && (
                                 <div className="mt-2">
                                     <button
-                                        disabled={!isResolvedStatus}
+                                        disabled={!isResolvedStatus || (incidentStatuses[alert._id].status === 'Report Submitted' && !reviewedAlerts[alert._id]) || (isResolvedStatus && !reviewedAlerts[alert._id])}
                                         onClick={() => updateStatus(alert._id, 'Resolved')}
                                         className={`w-full py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 font-bold
-                                            ${isResolvedStatus
+                                            ${(isResolvedStatus && reviewedAlerts[alert._id])
                                                 ? 'bg-green-600 hover:bg-green-700 text-white shadow-md'
                                                 : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'}`}
                                     >
@@ -516,7 +583,7 @@ const Alerts = () => {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {resolvedAlerts.map(alert => renderAlertTile(alert))}
+                        {resolvedAlerts.filter(alert => incidentStatuses[alert._id]).map(alert => renderAlertTile(alert))}
                     </div>
                 </div>
             )}

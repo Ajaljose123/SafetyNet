@@ -249,22 +249,57 @@ const getAlerts = async (req, res) => {
         // First check for expired assignments
         await checkAndReassignExpiredAlerts();
         
-        let alerts = await Alert.find()
+        let query = {};
+        if (req.user.role === 'authority') {
+            if (!req.user.assignedDepartment) {
+                // Main authorities (stations) can see all alerts assigned to their department
+                query['assignedAuthorities.department'] = req.user.department;
+            } else {
+                // Sub-authorities only see alerts they are specifically assigned to
+                query['assignedAuthorities.authority'] = req.user._id;
+            }
+        } else if (req.user.role === 'citizen') {
+            // Citizens only see alerts they reported
+            query.sender = req.user._id;
+        }
+
+        let alerts = await Alert.find(query)
             .populate('sender', 'name email role')
             .populate('assignedAuthorities.authority', 'name email department phoneNumber');
         
-        // Filter out alerts with invalid/missing assignedAuthorities data (old format)
-        alerts = alerts.map(alert => {
+        // Filter and enrich alerts
+        const enrichedAlerts = await Promise.all(alerts.map(async (alert) => {
             const alertObj = alert.toObject();
+            
+            // Clean up invalid assignments
             if (alertObj.assignedAuthorities) {
                 alertObj.assignedAuthorities = alertObj.assignedAuthorities.filter(auth => 
                     auth.authority && auth.responseDeadline
                 );
             }
+
+            // Check for related incidents to see if a report has been submitted
+            const relatedIncidents = await Incident.find({ emergencyAlertId: alert._id });
+            const hasReport = relatedIncidents.some(inc => 
+                inc.status === 'Report Submitted' || inc.status === 'Resolved'
+            );
+            
+            alertObj.incidentReported = hasReport;
+            alertObj.relatedIncidentsCount = relatedIncidents.length;
+
             return alertObj;
+        }));
+
+        // Filter out "Resolved" alerts that don't have a report (orphaned records)
+        // Only applies if the user is not an admin (admins might need to see them for cleanup)
+        const finalAlerts = enrichedAlerts.filter(alert => {
+            if (alert.status === 'Resolved' && !alert.incidentReported && req.user.role !== 'admin') {
+                return false;
+            }
+            return true;
         });
         
-        res.status(200).json(alerts);
+        res.status(200).json(finalAlerts);
     } catch (error) {
         console.error('Error in getAlerts:', error);
         res.status(400).json({ message: error.message });
@@ -283,10 +318,64 @@ const createAlert = async (req, res) => {
         const nearestPolice = await findNearestAuthorities(lat, lng, 'Police');
         const nearestSocialWorkers = await findNearestAuthorities(lat, lng, 'Social Worker');
 
-        // Prepare assigned authorities array (take the nearest from each department)
+        // Prepare assigned authorities array
         const assignedAuthorities = [];
+        const notificationPromises = [];
         
-        if (nearestPolice.length > 0) {
+        // Helper to assign to station and all its workers
+        const assignToStationAndWorkers = async (stations, deptName) => {
+            if (stations.length === 0) return;
+            
+            const station = stations[0]; // Take nearest station
+            
+            // Note: We no longer add the station itself to assignedAuthorities
+            // as per user request. Main authorities view cases via department filter.
+            
+            notificationPromises.push(
+                Notification.create({
+                    recipient: station._id,
+                    title: 'Emergency Alert Assigned - URGENT',
+                    message: `Your station has been assigned to an emergency alert: "${type}". Please dispatch workers immediately.`,
+                    type: 'Emergency Alert'
+                    // relatedId will be updated after alert creation
+                })
+            );
+
+            // Find all sub authorities for this station
+            const workers = await User.find({
+                role: 'authority',
+                assignedDepartment: station._id,
+                isVerified: true
+            });
+
+            for (const worker of workers) {
+                assignedAuthorities.push({
+                    authority: worker._id,
+                    department: deptName,
+                    assignedAt: new Date(),
+                    accepted: false,
+                    acceptedAt: null,
+                    responseDeadline: deadline
+                });
+
+                notificationPromises.push(
+                    Notification.create({
+                        recipient: worker._id,
+                        title: 'Emergency Alert - URGENT',
+                        message: `You have been auto-assigned to an emergency alert: "${type}" - ${description}. Distance to station: ${station.distance.toFixed(2)} km. First responder to accept gets the case!`,
+                        type: 'Emergency Alert'
+                        // relatedId will be updated after alert creation
+                    })
+                );
+            }
+        };
+
+        // Separate stations from workers in the nearest results
+        const mainPoliceStations = nearestPolice.filter(a => !a.assignedDepartment);
+        const mainSocialStations = nearestSocialWorkers.filter(a => !a.assignedDepartment);
+
+        // If no stations found, fallback to nearest individual authorities
+        if (mainPoliceStations.length === 0 && nearestPolice.length > 0) {
             assignedAuthorities.push({
                 authority: nearestPolice[0]._id,
                 department: 'Police',
@@ -295,9 +384,11 @@ const createAlert = async (req, res) => {
                 acceptedAt: null,
                 responseDeadline: deadline
             });
+        } else {
+            await assignToStationAndWorkers(mainPoliceStations, 'Police');
         }
-        
-        if (nearestSocialWorkers.length > 0) {
+
+        if (mainSocialStations.length === 0 && nearestSocialWorkers.length > 0) {
             assignedAuthorities.push({
                 authority: nearestSocialWorkers[0]._id,
                 department: 'Social Worker',
@@ -306,6 +397,8 @@ const createAlert = async (req, res) => {
                 acceptedAt: null,
                 responseDeadline: deadline
             });
+        } else {
+            await assignToStationAndWorkers(mainSocialStations, 'Social Worker');
         }
 
         // Create the alert with assigned authorities
@@ -317,34 +410,12 @@ const createAlert = async (req, res) => {
             assignedAuthorities
         });
 
-        // Create notifications for assigned authorities
-        const notificationPromises = [];
-
-        if (nearestPolice.length > 0) {
-            notificationPromises.push(
-                Notification.create({
-                    recipient: nearestPolice[0]._id,
-                    title: 'Emergency Alert Assigned - URGENT',
-                    message: `You have been assigned to an emergency alert: "${type}" - ${description}. Distance: ${nearestPolice[0].distance.toFixed(2)} km. You have 10 minutes to accept.`,
-                    type: 'Emergency Alert',
-                    relatedId: alert._id
-                })
-            );
+        // Update notification relatedId with the actual alert ID
+        for (const promise of notificationPromises) {
+            const notification = await promise;
+            notification.relatedId = alert._id;
+            await notification.save();
         }
-
-        if (nearestSocialWorkers.length > 0) {
-            notificationPromises.push(
-                Notification.create({
-                    recipient: nearestSocialWorkers[0]._id,
-                    title: 'Emergency Alert Assigned - URGENT',
-                    message: `You have been assigned to an emergency alert: "${type}" - ${description}. Distance: ${nearestSocialWorkers[0].distance.toFixed(2)} km. You have 10 minutes to accept.`,
-                    type: 'Emergency Alert',
-                    relatedId: alert._id
-                })
-            );
-        }
-
-        await Promise.all(notificationPromises);
 
         // Populate the alert with assigned authority details before sending response
         const populatedAlert = await Alert.findById(alert._id)
@@ -394,22 +465,24 @@ const acceptAlert = async (req, res) => {
             throw new Error('You have already accepted this alert');
         }
 
+        // NEW: Check if anyone else from the same department has already accepted
+        const alreadyAcceptedInDept = alert.assignedAuthorities.some(
+            a => a.department === department && a.accepted === true
+        );
+        if (alreadyAcceptedInDept) {
+            res.status(400);
+            throw new Error(`This alert has already been accepted by another responder from the ${department} department.`);
+        }
+
         // Check if authority is already engaged on another incident
-        const existingIncident = await isAuthorityEngaged(authorityId);
-        
-        if (existingIncident) {
-            // Authority is engaged - reassign their current incident to someone else
-            const reassignedTo = await reassignExistingIncident(existingIncident, authorityId);
+        // Main authorities (assignedDepartment == null) can handle multiple cases
+        // Sub-authorities (assignedDepartment != null) can only handle one at a time
+        if (req.user.assignedDepartment) {
+            const existingIncident = await isAuthorityEngaged(authorityId);
             
-            if (reassignedTo) {
-                // Notify the authority that their current work has been reassigned
-                await Notification.create({
-                    recipient: authorityId,
-                    title: 'Current Work Reassigned',
-                    message: `Your current incident "${existingIncident.type}" has been reassigned to ${reassignedTo.name} due to emergency priority. Please proceed to the emergency alert location immediately.`,
-                    type: 'Incident Update',
-                    relatedId: existingIncident._id
-                });
+            if (existingIncident) {
+                res.status(400);
+                throw new Error('You are already engaged on an active incident. Sub-authorities can only handle one case at a time.');
             }
         }
 
@@ -446,9 +519,7 @@ const acceptAlert = async (req, res) => {
         res.status(200).json({
             alert: populatedAlert,
             incident: incident,
-            message: existingIncident 
-                ? 'Emergency accepted. Your current incident has been reassigned. Follow the incident workflow with high priority.'
-                : 'Emergency accepted. An incident has been created. Follow the incident workflow with high priority.'
+            message: 'Emergency accepted. An incident has been created. Follow the incident workflow with high priority.'
         });
     } catch (error) {
         res.status(400).json({ message: error.message });
@@ -473,7 +544,6 @@ const updateAlertStatus = async (req, res) => {
                 res.status(403);
                 throw new Error('Only admins can mark emergency alerts as resolved. Authorities must complete their workflow first.');
             }
-
             // Check if all related incidents are resolved
             const relatedIncidents = await Incident.find({ emergencyAlertId: alert._id });
             
