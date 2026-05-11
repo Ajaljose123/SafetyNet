@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { Bell, Check, CheckCheck, AlertCircle, Info, Mail } from 'lucide-react';
+import { toast } from 'react-toastify';
 
 const Notifications = () => {
     const [notifications, setNotifications] = useState([]);
+    const navigate = useNavigate();
 
     const fetchNotifications = async () => {
         try {
@@ -36,6 +39,24 @@ const Notifications = () => {
             fetchNotifications();
         } catch (error) {
             console.error(error);
+        }
+    };
+
+    const handleNotificationClick = (notif) => {
+        if (!notif.relatedId) {
+            toast.info('This is an older notification and does not have a direct link to the case. This feature will work for all new notifications.');
+            if (!notif.isRead) markRead(notif._id);
+            return;
+        }
+
+        if (notif.type === 'Emergency Alert') {
+            navigate(`/alerts?alertId=${notif.relatedId}`);
+        } else {
+            navigate(`/dashboard?incidentId=${notif.relatedId}`);
+        }
+
+        if (!notif.isRead) {
+            markRead(notif._id);
         }
     };
 
@@ -102,7 +123,8 @@ const Notifications = () => {
                     {notifications.map((notif) => (
                         <div 
                             key={notif._id} 
-                            className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 ${
+                            onClick={() => handleNotificationClick(notif)}
+                            className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 ${notif.relatedId ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''} ${
                                 notif.isRead 
                                     ? 'bg-white border-gray-200 opacity-75' 
                                     : `bg-gradient-to-br ${getGradientBg(notif.type)} border-l-4`
@@ -165,7 +187,10 @@ const Notifications = () => {
                                     {/* Mark as read button */}
                                     {!notif.isRead && (
                                         <button
-                                            onClick={() => markRead(notif._id)}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                markRead(notif._id);
+                                            }}
                                             className="flex-shrink-0 p-2.5 text-gray-400 hover:text-white hover:bg-green-500 rounded-xl transition-all duration-200 hover:shadow-md"
                                             title="Mark as read"
                                         >

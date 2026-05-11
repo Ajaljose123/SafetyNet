@@ -51,7 +51,7 @@ const ReportIncident = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
-        type: 'Other',
+        type: 'Theft',
         description: '',
         lat: '',
         lng: ''
@@ -66,7 +66,7 @@ const ReportIncident = () => {
     const [searchResults, setSearchResults] = useState([]);
     const [searching, setSearching] = useState(false);
 
-    const incidentTypes = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food', 'Other'];
+    const incidentTypes = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food'];
 
     // Map incident types to departments
     const INCIDENT_TYPE_TO_DEPARTMENT = {
@@ -75,13 +75,12 @@ const ReportIncident = () => {
         'Accident': 'Police',
         'Fire': 'Fire Station',
         'Medical': 'Medical',
-        'Food': 'Food',
-        'Other': 'General'
+        'Food': 'Food'
     };
 
     // Get target department for current selected type
     const targetDepartment = useMemo(() => {
-        return INCIDENT_TYPE_TO_DEPARTMENT[formData.type] || 'General';
+        return INCIDENT_TYPE_TO_DEPARTMENT[formData.type] || 'Police';
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [formData.type]);
 

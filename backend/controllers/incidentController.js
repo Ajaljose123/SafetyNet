@@ -4,9 +4,9 @@ const Notification = require('../models/Notification');
 const https = require('https');
 
 // Helper: create a notification for a user
-const createNotification = async (recipientId, title, message, type = 'Incident Update') => {
+const createNotification = async (recipientId, title, message, type = 'Incident Update', relatedId = null) => {
     try {
-        await Notification.create({ recipient: recipientId, title, message, type });
+        await Notification.create({ recipient: recipientId, title, message, type, relatedId });
     } catch (err) {
         console.error('Failed to create notification:', err.message);
     }
@@ -37,8 +37,7 @@ const INCIDENT_TYPE_TO_DEPARTMENT = {
     'Accident': 'Police',
     'Fire': 'Fire Station',
     'Medical': 'Medical',
-    'Food': 'Food',
-    'Other': 'General'
+    'Food': 'Food'
 };
 
 // Helper function to fetch location details from coordinates using OpenStreetMap Nominatim API
@@ -95,6 +94,14 @@ const getLocationDetailsFromCoordinates = (lat, lng) => {
 // @access  Private
 const getIncidents = async (req, res) => {
     try {
+        // Clean up any legacy incidents with 'Other' type or 'General' department
+        await Incident.deleteMany({ 
+            $or: [
+                { type: 'Other' },
+                { targetDepartment: 'General' }
+            ]
+        });
+
         let query = {};
         if (req.user.role === 'citizen') {
             // Citizens only see their incidents
@@ -140,7 +147,7 @@ const createIncident = async (req, res) => {
         const evidence = req.file ? req.file.path : null;
 
         // Determine target department based on incident type
-        const targetDepartment = INCIDENT_TYPE_TO_DEPARTMENT[type] || 'General';
+        const targetDepartment = INCIDENT_TYPE_TO_DEPARTMENT[type] || 'Police';
 
         // Fetch location details from coordinates
         const locationDetails = await getLocationDetailsFromCoordinates(Number(lat), Number(lng));
@@ -201,12 +208,14 @@ const updateIncidentStatus = async (req, res) => {
             await createNotification(
                 incident.reporter,
                 `Incident Status Updated: ${req.body.status}`,
-                msgs.citizenMsg
+                msgs.citizenMsg,
+                'Incident Update',
+                incident._id
             );
             // Notify admins
             const adminIds = await getAdminIds();
             for (const adminId of adminIds) {
-                await createNotification(adminId, `Incident Status: ${req.body.status}`, msgs.adminMsg);
+                await createNotification(adminId, `Incident Status: ${req.body.status}`, msgs.adminMsg, 'Incident Update', incident._id);
             }
         }
 
@@ -234,6 +243,12 @@ const assignIncidentToAuthority = async (req, res) => {
             throw new Error('Incident not found');
         }
 
+        // Only allow assignment if status is 'Reported'
+        if (incident.status !== 'Reported') {
+            res.status(400);
+            throw new Error(`Cannot assign incident that is already ${incident.status.toLowerCase()}`);
+        }
+
         const { authorityId } = req.body;
         const assignedAuthority = await User.findById(authorityId);
 
@@ -248,9 +263,10 @@ const assignIncidentToAuthority = async (req, res) => {
         }
 
         incident.assignedAuthority = authorityId;
-        // Set status to 'Assigned' when admin assigns an authority
+        // Keep status as 'Reported' when admin assigns an authority
+        // This allows for re-assignment and satisfies the "change its status to reported" request
         if (incident.status === 'Reported') {
-            incident.status = 'Assigned';
+            incident.status = 'Reported';
         }
         const updatedIncident = await incident.save();
 
@@ -262,14 +278,18 @@ const assignIncidentToAuthority = async (req, res) => {
         await createNotification(
             authorityId,
             'Incident Assigned to You',
-            `You have been assigned to handle a ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and accept or reject it.`
+            `You have been assigned to handle a ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and accept or reject it.`,
+            'Incident Update',
+            incident._id
         );
 
         // Notify the reporter (citizen)
         await createNotification(
             incident.reporter,
             'Authority Assigned to Your Incident',
-            `An authority has been assigned to your ${incident.type} incident. Your incident is now being processed.`
+            `An authority has been assigned to your ${incident.type} incident. Your incident is now being processed.`,
+            'Incident Update',
+            incident._id
         );
 
         // Notify all admins
@@ -278,7 +298,9 @@ const assignIncidentToAuthority = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Authority Assigned',
-                `Authority ${assignedAuthority.name} has been assigned to the ${incident.type} incident in ${incident.place || 'the reported area'}.`
+                `Authority ${assignedAuthority.name} has been assigned to the ${incident.type} incident in ${incident.place || 'the reported area'}.`,
+                'Incident Update',
+                incident._id
             );
         }
 
@@ -307,7 +329,7 @@ const getNearbyAuthorities = async (req, res) => {
         };
 
         if (req.user.role === 'authority') {
-            authQuery.assignedDepartment = req.user._id;
+            authQuery.assignedDepartment = req.user.assignedDepartment || req.user._id;
         }
 
         const authorities = await User.find(authQuery).select('-password');
@@ -516,7 +538,9 @@ const submitIncidentReport = async (req, res) => {
         await createNotification(
             incident.reporter,
             'Report Submitted for Your Incident',
-            `The authority has submitted a resolution report for your ${incident.type} incident. Final resolution is pending admin review.`
+            `The authority has submitted a resolution report for your ${incident.type} incident. Final resolution is pending admin review.`,
+            'Incident Update',
+            incident._id
         );
 
         // Notify all admins
@@ -525,7 +549,9 @@ const submitIncidentReport = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Report Submitted',
-                `Authority submitted a report for the ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and confirm resolution.`
+                `Authority submitted a report for the ${incident.type} incident in ${incident.place || 'the reported area'}. Please review and confirm resolution.`,
+                'Incident Update',
+                incident._id
             );
         }
 
@@ -576,7 +602,9 @@ const markIncidentResolved = async (req, res) => {
         await createNotification(
             incident.reporter,
             'Your Incident Has Been Resolved',
-            `Great news! Your ${incident.type} incident has been successfully resolved by the authority. Thank you for reporting.`
+            `Great news! Your ${incident.type} incident has been successfully resolved by the authority. Thank you for reporting.`,
+            'Incident Update',
+            incident._id
         );
 
         // Notify all admins
@@ -585,7 +613,9 @@ const markIncidentResolved = async (req, res) => {
             await createNotification(
                 adminId,
                 'Incident Resolved',
-                `The ${incident.type} incident in ${incident.place || 'the reported area'} has been marked as resolved by the assigned authority.`
+                `The ${incident.type} incident in ${incident.place || 'the reported area'} has been marked as resolved by the assigned authority.`,
+                'Incident Update',
+                incident._id
             );
         }
 
@@ -652,7 +682,9 @@ const callAuthority = async (req, res) => {
         await createNotification(
             authorityId,
             'Assistance Requested',
-            `You have been called for assistance on a ${incident.type} incident by ${req.user.name || 'an authority'}. Please respond to the request.`
+            `You have been called for assistance on a ${incident.type} incident by ${req.user.name || 'an authority'}. Please respond to the request.`,
+            'Incident Update',
+            incident._id
         );
 
         res.status(200).json(updatedIncident);
@@ -711,13 +743,17 @@ const respondToAssistance = async (req, res) => {
                 await createNotification(
                     incident.assignedAuthority,
                     'Assistance Request Accepted',
-                    `${responderName} has accepted your assistance request for the ${incident.type} incident.`
+                    `${responderName} has accepted your assistance request for the ${incident.type} incident.`,
+                    'Incident Update',
+                    incident._id
                 );
             } else {
                 await createNotification(
                     incident.assignedAuthority,
                     'Assistance Request Rejected',
-                    `${responderName} has rejected your assistance request. Reason: "${rejectionReason}".`
+                    `${responderName} has rejected your assistance request. Reason: "${rejectionReason}".`,
+                    'Incident Update',
+                    incident._id
                 );
             }
         }
@@ -815,7 +851,9 @@ const rejectIncident = async (req, res) => {
         await createNotification(
             incident.reporter,
             'Incident Rejected by Authority',
-            `Your ${incident.type} incident was rejected by the assigned authority. Reason: "${reason}". An admin will reassign it shortly.`
+            `Your ${incident.type} incident was rejected by the assigned authority. Reason: "${reason}". An admin will reassign it shortly.`,
+            'Incident Update',
+            incident._id
         );
 
         // Notify all admins to reassign
@@ -825,7 +863,9 @@ const rejectIncident = async (req, res) => {
                 await createNotification(
                     adminId,
                     'Incident Requires Reassignment',
-                    `Authority rejected the ${incident.type} incident in ${incident.place || 'the reported area'}. Reason: "${reason}". Please reassign to another authority.`
+                    `Authority rejected the ${incident.type} incident in ${incident.place || 'the reported area'}. Reason: "${reason}". Please reassign to another authority.`,
+                    'Incident Update',
+                    incident._id
                 );
             }
         }
@@ -860,10 +900,11 @@ const revokeIncident = async (req, res) => {
             throw new Error('Emergency alerts cannot be revoked manually. Please contact support if this was an error.');
         }
 
-        // Check current status - cannot revoke if already resolved or revoked
-        if (['Resolved', 'Revoked'].includes(incident.status)) {
+        // Check current status and assignment - can only revoke if status is 'Reported' AND no authority is assigned
+        if (incident.status !== 'Reported' || incident.assignedAuthority) {
             res.status(400);
-            throw new Error(`Cannot revoke incident that is already ${incident.status.toLowerCase()}`);
+            const reasonStr = incident.assignedAuthority ? "already assigned to an authority" : `already ${incident.status.toLowerCase()}`;
+            throw new Error(`Cannot revoke incident as it is ${reasonStr}`);
         }
 
         const { reason } = req.body;

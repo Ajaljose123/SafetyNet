@@ -81,6 +81,42 @@ export const AuthProvider = ({ children }) => {
         };
     }, [user, logout]);
 
+    // Inactivity Timeout (e.g., 15 minutes)
+    useEffect(() => {
+        if (!user) return;
+
+        let inactivityTimer;
+        const TIMEOUT_DURATION = 15 * 60 * 1000; // 15 minutes
+
+        const resetTimer = () => {
+            if (inactivityTimer) clearTimeout(inactivityTimer);
+            inactivityTimer = setTimeout(() => {
+                console.log('User inactive for 15 minutes, logging out...');
+                logout();
+            }, TIMEOUT_DURATION);
+        };
+
+        const activityEvents = [
+            'mousedown', 'mousemove', 'keypress', 
+            'scroll', 'touchstart', 'click'
+        ];
+
+        // Initialize timer
+        resetTimer();
+
+        // Add event listeners
+        activityEvents.forEach(event => {
+            window.addEventListener(event, resetTimer);
+        });
+
+        return () => {
+            if (inactivityTimer) clearTimeout(inactivityTimer);
+            activityEvents.forEach(event => {
+                window.removeEventListener(event, resetTimer);
+            });
+        };
+    }, [user, logout]);
+
     const login = async (email, password) => {
         const res = await api.post('/auth/login', { email, password });
         if (res.data) {

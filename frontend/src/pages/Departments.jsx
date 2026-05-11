@@ -17,7 +17,6 @@ const DEPARTMENTS = [
     { name: 'Medical', icon: HeartPulse, color: 'green', description: 'Emergency medical services and hospitals.' },
     { name: 'Food', icon: Utensils, color: 'orange', description: 'Food safety and emergency supply distribution.' },
     { name: 'Social Worker', icon: Users, color: 'indigo', description: 'Community support and social welfare services.' },
-    { name: 'General', icon: HelpCircle, color: 'slate', description: 'General administrative and auxiliary services.' },
 ];
 
 const Departments = () => {

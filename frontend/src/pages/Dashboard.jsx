@@ -97,6 +97,10 @@ const Dashboard = () => {
     const [revocationReason, setRevocationReason] = useState('');
     const [isRevoking, setIsRevoking] = useState(false);
 
+    // Call for Assistance state
+    const [isCallingAssistance, setIsCallingAssistance] = useState(false);
+    const [selectedWorkerId, setSelectedWorkerId] = useState('');
+
     // Rating state for admin
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
@@ -120,8 +124,8 @@ const Dashboard = () => {
 
     const stats = {
         total: incidents.length,
-        reported: incidents.filter(i => i.status === 'Reported').length,
-        assigned: incidents.filter(i => i.status === 'Assigned').length,
+        reported: incidents.filter(i => i.status === 'Reported' && !i.assignedAuthority).length,
+        assigned: incidents.filter(i => i.status === 'Assigned' || (i.status === 'Reported' && i.assignedAuthority)).length,
         inProgress: incidents.filter(i => i.status === 'In Progress').length,
         visitPlace: incidents.filter(i => i.status === 'Visit Place').length,
         reportSubmitted: incidents.filter(i => i.status === 'Report Submitted').length,
@@ -270,6 +274,49 @@ const Dashboard = () => {
         }
     }, [activeTab, currentUser, fetchDepartmentWorkers]);
 
+    // Auto-select incident from URL parameter
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const incidentId = params.get('incidentId');
+        
+        if (incidentId && (!selectedIncident || selectedIncident._id !== incidentId)) {
+            const findAndSelect = async () => {
+                let incident = incidents.find(i => i._id === incidentId);
+                
+                // If not in local list, fetch it
+                if (!incident) {
+                    try {
+                        const { data } = await api.get(`/incidents/${incidentId}`);
+                        incident = data;
+                    } catch (error) {
+                        console.error('Failed to fetch specific incident', error);
+                        return;
+                    }
+                }
+
+                if (incident) {
+                    setSelectedIncident(incident);
+                    // Clear status filter to ensure context is clear
+                    if (statusFilter) setStatusFilter('');
+                    
+                    // Set appropriate tab
+                    if (incident.isEmergency) {
+                        setActiveTab('emergency');
+                    } else if (currentUser.role === 'authority' && incident.assignedAuthority?._id === currentUser._id) {
+                        setActiveTab('assigned');
+                    } else if (currentUser.role === 'authority' && incident.targetDepartment === currentUser.department) {
+                        setActiveTab('department');
+                    } else if (incident.status === 'Resolved') {
+                        setActiveTab('resolved');
+                    } else {
+                        setActiveTab('normal');
+                    }
+                }
+            };
+            findAndSelect();
+        }
+    }, [location.search, incidents, currentUser, statusFilter, selectedIncident]);
+
     useEffect(() => {
         if (currentUser.role === 'admin') {
             const fetchAuthorities = async () => {
@@ -331,7 +378,8 @@ const Dashboard = () => {
             await api.put(`/incidents/${id}/status`, { status });
             fetchIncidents();
             if (selectedIncident && selectedIncident._id === id) {
-                setSelectedIncident({ ...selectedIncident, status });
+                const { data } = await api.get(`/incidents/${id}`);
+                setSelectedIncident(data);
             }
         } catch (error) {
             console.error(error);
@@ -349,7 +397,8 @@ const Dashboard = () => {
 
             // Refresh incidents and close modal
             await fetchIncidents();
-            setSelectedIncident(null);
+            const { data } = await api.get(`/incidents/${selectedIncident._id}`);
+            setSelectedIncident(data);
             setShowRejectionModal(false);
             setRejectionReason('');
         } catch (error) {
@@ -443,6 +492,32 @@ const Dashboard = () => {
             toast.error(error.response?.data?.message || 'Failed to submit rating');
         } finally {
             setIsRating(false);
+        }
+    };
+
+    const handleCallForAssistance = async () => {
+        if (!selectedIncident || !selectedWorkerId) {
+            toast.error('Please select a worker to call');
+            return;
+        }
+
+        setIsCallingAssistance(true);
+        try {
+            await api.post(`/incidents/${selectedIncident._id}/call-authority`, {
+                authorityId: selectedWorkerId,
+                notes: 'Requested assistance from dashboard'
+            });
+            toast.success('Assistance requested successfully');
+            
+            // Refresh incident data
+            const { data } = await api.get(`/incidents/${selectedIncident._id}`);
+            setSelectedIncident(data);
+            setSelectedWorkerId('');
+        } catch (error) {
+            console.error(error);
+            toast.error(error.response?.data?.message || 'Failed to call for assistance');
+        } finally {
+            setIsCallingAssistance(false);
         }
     };
 
@@ -1063,7 +1138,6 @@ const Dashboard = () => {
                             <option value="Fire">Fire</option>
                             <option value="Medical">Medical</option>
                             <option value="Food">Food</option>
-                            <option value="Other">Other</option>
                         </select>
                     </div> */}
                 </div>
@@ -1120,15 +1194,23 @@ const Dashboard = () => {
             <div className="flex flex-col gap-4">
                 {sortedFilteredIncidents
                         .filter(incident => {
-                            if (activeTab === 'assigned') return incident.assignedAuthority?._id === currentUser?._id;
+                            if (activeTab === 'assigned') return (incident.assignedAuthority?._id || incident.assignedAuthority) === (currentUser?._id || currentUser?.id) || incident.calledAuthorities?.some(ca => (ca.authority?._id || ca.authority) === (currentUser?._id || currentUser?.id));
                             if (activeTab === 'department') return incident.targetDepartment === currentUser?.department;
                             if (activeTab === 'resolved') return incident.status === 'Resolved';
                             return activeTab === 'emergency' ? incident.isEmergency : !incident.isEmergency;
                         })
                         .map((incident) => {
-                            const isAssignedAuthority = currentUser.role === 'authority' && incident.assignedAuthority?._id === currentUser._id;
+                            const isAssignedAuthority = currentUser.role === 'authority' && (incident.assignedAuthority?._id || incident.assignedAuthority) === (currentUser._id || currentUser.id);
+                            const isCalledAuthority = incident.calledAuthorities?.some(ca => (ca.authority?._id || ca.authority) === (currentUser?._id || currentUser?.id));
+                            const isAcceptedCalledAuthority = isCalledAuthority && incident.calledAuthorities?.some(ca => (ca.authority?._id || ca.authority) === (currentUser._id || currentUser.id) && ca.status === 'accepted');
+                            
                             const assignedDeptId = incident.assignedAuthority?.assignedDepartment?._id || incident.assignedAuthority?.assignedDepartment;
-                            const isOtherUserCase = currentUser.role === 'authority' && incident.assignedAuthority && incident.assignedAuthority._id !== currentUser._id && assignedDeptId !== currentUser._id;
+                            // A case belongs to another user if current user is not assigned, not a called authority, and not the parent station
+                            const isOtherUserCase = currentUser.role === 'authority' && 
+                                                    incident.assignedAuthority && 
+                                                    !isAssignedAuthority && 
+                                                    !isCalledAuthority && 
+                                                    assignedDeptId !== (currentUser._id || currentUser.id);
 
                             return (
                                 <div
@@ -1214,7 +1296,7 @@ const Dashboard = () => {
                                             </div>
 
                                             <div className="flex gap-2 ml-auto lg:ml-0">
-                                                {isAssignedAuthority && ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) ? (
+                                                {(isAssignedAuthority || isAcceptedCalledAuthority) && ['In Progress', 'Visit Place', 'Report Submitted'].includes(incident.status) ? (
                                                     <button className="flex items-center justify-center bg-blue-600 text-white px-6 py-3 rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 font-black text-sm group/btn">
                                                         <span>Workflow</span>
                                                         <ArrowRight className="w-4 h-4 ml-2 group-hover/btn:translate-x-1 transition-transform" />
@@ -1250,9 +1332,9 @@ const Dashboard = () => {
 
             {/* Incident Details Inline View */}
             {selectedIncident && (
-                <div className="bg-slate-50 animate-in fade-in slide-in-from-bottom-4 duration-300 -m-6 min-h-[calc(100vh-4rem)] flex flex-col">
+                <div className="bg-slate-50 animate-in fade-in slide-in-from-bottom-4 duration-300 min-h-screen flex flex-col">
                         {/* Sticky Header */}
-                        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-lg border-b border-slate-200 shadow-sm px-4 md:px-8 py-4 flex items-center justify-between">
+                        <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-lg border-b border-slate-200 shadow-sm px-4 md:px-8 py-4 flex items-center justify-between">
                             <div className="flex items-center gap-4 w-full">
                                 <button
                                     onClick={() => setSelectedIncident(null)}
@@ -1271,7 +1353,7 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        <div className="flex-1 w-full p-4 md:p-8 pb-20">
+                        <div className="flex-1 w-full p-4 md:p-8 pb-20 pt-8">
                             <div className="space-y-8">
                                 {/* Core Info */}
                                 <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
@@ -1280,7 +1362,7 @@ const Dashboard = () => {
                                             {selectedIncident.type}
                                         </span>
                                         <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-100">
-                                            {selectedIncident.targetDepartment || 'General'} Department
+                                            {selectedIncident.targetDepartment || 'Police'} Department
                                         </span>
                                     </div>
                                     <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-6 leading-tight">
@@ -1315,7 +1397,7 @@ const Dashboard = () => {
                                             Incident Location
                                         </h3>
                                         {/* Map */}
-                                        <div className="h-80 md:h-[400px] rounded-xl overflow-hidden border border-slate-200 mb-4 shadow-inner">
+                                        <div className="h-80 md:h-[400px] rounded-xl overflow-hidden border border-slate-200 mb-4 shadow-inner relative z-0">
                                             <MapContainer
                                                 center={[selectedIncident.location.lat, selectedIncident.location.lng]}
                                                 zoom={15}
@@ -1397,8 +1479,8 @@ const Dashboard = () => {
                                             )}
                                         </div>
 
-                                        {/* Department Authority Assignment */}
-                                        {(currentUser.role === 'admin' || currentUser.role === 'authority') && (
+                                        {/* Department Authority Assignment - Only for admin or main station authority */}
+                                        {(currentUser.role === 'admin' || (currentUser.role === 'authority' && !currentUser.assignedDepartment)) && selectedIncident.status !== 'Revoked' && (
                                             <div className="border border-blue-200 p-6 rounded-2xl bg-blue-50/50 shadow-sm">
                                                 <h3 className="text-sm font-bold text-blue-900 mb-4 flex items-center tracking-wide uppercase">
                                                     <Shield className="w-4 h-4 mr-2" />
@@ -1410,7 +1492,7 @@ const Dashboard = () => {
                                                         Target Department
                                                     </span>
                                                     <div className="text-md font-bold text-blue-900">
-                                                        {selectedIncident.targetDepartment || 'General'} Department
+                                                        {selectedIncident.targetDepartment || 'Police'} Department
                                                     </div>
                                                 </div>
 
@@ -1453,7 +1535,6 @@ const Dashboard = () => {
                                                                 ) : (
                                                                     authorities
                                                                         .filter(auth =>
-                                                                            selectedIncident.targetDepartment === 'General' ||
                                                                             auth.department === selectedIncident.targetDepartment
                                                                         )
                                                                         .map(auth => (
@@ -1491,9 +1572,31 @@ const Dashboard = () => {
 
                                                 {selectedIncident.assignedAuthority && (
                                                     <div className="mt-3 p-2 bg-green-100 rounded border border-green-200">
-                                                        <span className="text-xs text-green-700">Currently Assigned:</span>
+                                                        <span className="text-xs text-green-700">Primary Assigned Authority:</span>
                                                         <div className="font-semibold text-green-900">
-                                                            {selectedIncident.assignedAuthority.name}
+                                                            {selectedIncident.assignedAuthority.name || 'Assigned Authority'}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {selectedIncident.calledAuthorities?.length > 0 && (
+                                                    <div className="mt-3 p-2 bg-indigo-50 rounded border border-indigo-200">
+                                                        <span className="text-xs text-indigo-700">Called for Assistance:</span>
+                                                        <div className="space-y-1.5 mt-1">
+                                                            {selectedIncident.calledAuthorities.map((ca, idx) => (
+                                                                <div key={idx} className="flex items-center justify-between bg-white/50 p-1.5 rounded border border-indigo-100">
+                                                                    <div className="text-xs font-semibold text-indigo-900">
+                                                                        {ca.authority?.name || 'Authority'}
+                                                                    </div>
+                                                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold uppercase ${
+                                                                        ca.status === 'accepted' ? 'bg-green-100 text-green-700' :
+                                                                        ca.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                                                                        'bg-yellow-100 text-yellow-700'
+                                                                    }`}>
+                                                                        {ca.status}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     </div>
                                                 )}
@@ -1632,7 +1735,8 @@ const Dashboard = () => {
 
                                         {currentUser.role === 'citizen' &&
                                             !selectedIncident.isEmergency &&
-                                            !['Resolved', 'Revoked'].includes(selectedIncident.status) && (
+                                            selectedIncident.status === 'Reported' &&
+                                            !selectedIncident.assignedAuthority && (
                                                 <div className="border-t border-gray-200 pt-4 mt-6">
                                                     <button
                                                         onClick={() => setShowRevokeModal(true)}
@@ -1713,12 +1817,12 @@ const Dashboard = () => {
 
                                 {/* Called Authority Response Section */}
                                 {currentUser.role === 'authority' &&
-                                    selectedIncident.calledAuthorities?.some(ca => ca.authority?._id === currentUser._id) &&
-                                    selectedIncident.assignedAuthority?._id !== currentUser._id && (
+                                    selectedIncident.calledAuthorities?.some(ca => (ca.authority?._id || ca.authority) === (currentUser._id || currentUser.id)) &&
+                                    (selectedIncident.assignedAuthority?._id || selectedIncident.assignedAuthority) !== (currentUser._id || currentUser.id) && (
                                         <div className="border-t border-gray-200 pt-4 mt-6">
                                             {(() => {
                                                 const myAssistance = selectedIncident.calledAuthorities.find(
-                                                    ca => ca.authority?._id === currentUser._id
+                                                    ca => (ca.authority?._id || ca.authority) === (currentUser._id || currentUser.id)
                                                 );
 
                                                 if (myAssistance?.status === 'pending') {
@@ -1814,43 +1918,45 @@ const Dashboard = () => {
                                         </div>
                                     )}
 
-                                {/* Authority Status Update Actions - Only for assigned authority */}
-                                {currentUser.role === 'authority' &&
-                                    selectedIncident.assignedAuthority?._id === currentUser._id &&
-                                    !['Resolved', 'Report Submitted'].includes(selectedIncident.status) && (
-                                        <div className="border-t border-gray-200 pt-4 mt-6">
-                                            <h3 className="text-lg font-medium text-gray-900 mb-4">Update Incident Status</h3>
-                                            <div className="flex gap-4 flex-wrap">
-                                                {['Reported', 'Assigned'].includes(selectedIncident.status) && (
-                                                    <>
-                                                        <button
-                                                            onClick={() => handleStatusUpdate(selectedIncident._id, 'In Progress')}
-                                                            className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded-md font-medium hover:bg-yellow-600 transition-colors shadow-sm"
-                                                        >
-                                                            Accept & Start Investigation
-                                                        </button>
-                                                        <button
-                                                            onClick={() => setShowRejectionModal(true)}
-                                                            className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md font-medium hover:bg-red-600 transition-colors shadow-sm"
-                                                        >
-                                                            Reject Incident
-                                                        </button>
-                                                    </>
-                                                )}
-                                                {['In Progress', 'Visit Place'].includes(selectedIncident.status) && (
-                                                    <button
-                                                        onClick={() => {
-                                                            setSelectedIncident(null);
-                                                            navigate(`/incident/${selectedIncident._id}/workflow`);
-                                                        }}
-                                                        className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
-                                                    >
-                                                        <ArrowRight className="h-5 w-5" /> Open Workflow
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
+                                 {/* Authority Status Update & Assistance Section - Only for assigned authority */}
+                                 {currentUser.role === 'authority' &&
+                                     (selectedIncident.assignedAuthority?._id || selectedIncident.assignedAuthority) === (currentUser._id || currentUser.id) &&
+                                     !['Resolved', 'Report Submitted'].includes(selectedIncident.status) && (
+                                         <div className="border-t border-gray-200 pt-4 mt-6 space-y-6">
+                                             <div>
+                                                 <h3 className="text-sm font-bold text-slate-900 mb-4">Update Incident Status</h3>
+                                                 <div className="flex gap-3 flex-wrap">
+                                                     {['Reported', 'Assigned'].includes(selectedIncident.status) && (
+                                                         <>
+                                                             <button
+                                                                 onClick={() => handleStatusUpdate(selectedIncident._id, 'In Progress')}
+                                                                 className="flex-1 bg-yellow-500 text-white px-4 py-2 rounded-md font-medium hover:bg-yellow-600 transition-colors shadow-sm"
+                                                             >
+                                                                 Accept & Start Investigation
+                                                             </button>
+                                                             <button
+                                                                 onClick={() => setShowRejectionModal(true)}
+                                                                 className="flex-1 bg-red-500 text-white px-4 py-2 rounded-md font-medium hover:bg-red-600 transition-colors shadow-sm"
+                                                             >
+                                                                 Reject Incident
+                                                             </button>
+                                                         </>
+                                                     )}
+                                                     {['In Progress', 'Visit Place'].includes(selectedIncident.status) && (
+                                                         <button
+                                                             onClick={() => {
+                                                                 setSelectedIncident(null);
+                                                                 navigate(`/incident/${selectedIncident._id}/workflow`);
+                                                             }}
+                                                             className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                                                         >
+                                                             <ArrowRight className="h-5 w-5" /> Open Workflow
+                                                         </button>
+                                                     )}
+                                                 </div>
+                                             </div>
+                                         </div>
+                                     )}
 
                                 {/* Show rejection history if incident was previously rejected */}
                                 {selectedIncident.rejectionReason && (

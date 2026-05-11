@@ -132,7 +132,7 @@ const Layout = ({ children }) => {
             
             <div className="flex-1 flex flex-col w-full">
                 {/* Top Navbar */}
-                <header className={`h-16 px-6 flex items-center justify-between border-b ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm z-[100]`}>
+                <header className={`h-16 px-6 flex items-center justify-between border-b ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm z-[2000]`}>
                     
                     {/* Left: Mobile Menu & Page Title */}
                     <div className="flex items-center gap-4">

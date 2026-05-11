@@ -89,25 +89,60 @@ const ProgressStep = ({ step, currentStep, label, isLast }) => {
 // Status Progress Bar Component
 const StatusProgressBar = ({ currentStatus }) => {
     const steps = [
-        { key: 'In Progress', label: 'In Progress' },
-        { key: 'Visit Place', label: 'Visit Place' },
-        { key: 'Report Submitted', label: 'Report Submitted' },
-        { key: 'Resolved', label: 'Resolved' }
+        { key: 'In Progress', label: 'Investigation' },
+        { key: 'Visit Place', label: 'Site Visit' },
+        { key: 'Report Submitted', label: 'Report Submission' },
+        { key: 'Resolved', label: 'Final Resolution' }
     ];
 
+    const currentIdx = steps.findIndex(s => s.key === currentStatus);
+
     return (
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">Incident Workflow</h3>
-            <div className="flex justify-center items-start overflow-x-auto pb-4">
-                {steps.map((step, index) => (
-                    <ProgressStep
-                        key={step.key}
-                        step={step.key}
-                        currentStep={currentStatus}
-                        label={step.label}
-                        isLast={index === steps.length - 1}
-                    />
-                ))}
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8 mb-8 overflow-hidden relative">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-slate-50">
+                <div 
+                    className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-1000 ease-out"
+                    style={{ width: `${((currentIdx + 1) / steps.length) * 100}%` }}
+                />
+            </div>
+            
+            <div className="flex justify-between items-start relative max-w-4xl mx-auto">
+                {steps.map((step, index) => {
+                    const stepNumber = index + 1;
+                    const isCompleted = currentIdx > index;
+                    const isCurrent = currentStatus === step.key;
+                    
+                    return (
+                        <div key={step.key} className="flex flex-col items-center flex-1 relative group">
+                            {/* Connector Line */}
+                            {index < steps.length - 1 && (
+                                <div className="absolute top-5 left-1/2 w-full h-[2px] bg-slate-100 z-0">
+                                    <div 
+                                        className={`h-full bg-blue-500 transition-all duration-700 ${isCompleted ? 'w-full' : 'w-0'}`}
+                                    />
+                                </div>
+                            )}
+                            
+                            <div className={`
+                                relative z-10 w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm transition-all duration-500
+                                ${isCompleted ? 'bg-green-500 text-white rotate-[360deg]' : 
+                                  isCurrent ? 'bg-blue-600 text-white shadow-lg shadow-blue-200 scale-110' : 
+                                  'bg-slate-100 text-slate-400'}
+                            `}>
+                                {isCompleted ? <Check className="w-5 h-5" /> : stepNumber}
+                            </div>
+                            
+                            <div className="mt-4 text-center">
+                                <p className={`text-[10px] font-black uppercase tracking-widest mb-1 ${isCurrent ? 'text-blue-600' : 'text-slate-400'}`}>
+                                    Stage {stepNumber}
+                                </p>
+                                <p className={`text-xs font-bold whitespace-nowrap ${isCurrent || isCompleted ? 'text-slate-900' : 'text-slate-400'}`}>
+                                    {step.label}
+                                </p>
+                            </div>
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );
@@ -358,19 +393,24 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
     };
 
     return (
-        <div className="bg-white rounded-lg shadow-sm p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                <MapPin className="w-5 h-5 mr-2 text-blue-600" />
-                Stage 1: Visit Place
-            </h3>
-            <p className="text-gray-600 mb-6">
-                Verify your location matches the incident location before proceeding.
-            </p>
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
+            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-8">
+                <div>
+                    <h3 className="text-xl font-black text-slate-900 mb-2 flex items-center">
+                        <MapPin className="w-6 h-6 mr-3 text-blue-600" />
+                        Stage 1: Verify Site Visit
+                    </h3>
+                    <p className="text-slate-500 text-sm max-w-md">
+                        Please confirm your physical presence at the incident location. We use high-precision GPS to verify and log your site visit.
+                    </p>
+                </div>
 
-            <div className="mb-6">
-                <button onClick={() => setShowCallModal(true)} className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">
+                <button 
+                    onClick={() => setShowCallModal(true)} 
+                    className="flex items-center px-5 py-3 bg-indigo-50 text-indigo-700 rounded-2xl hover:bg-indigo-100 transition-all font-bold text-sm border border-indigo-100"
+                >
                     <Phone className="w-4 h-4 mr-2" />
-                    Call for Assistance
+                    Request Team Support
                 </button>
             </div>
 
@@ -398,61 +438,75 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                 </div>
             )}
 
-            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h4 className="text-sm font-semibold text-blue-900 mb-1 flex items-center">
-                            <Crosshair className="w-4 h-4 mr-2" />
-                            Verify Your Location
-                        </h4>
-                        <p className="text-xs text-blue-700">Get your current GPS location to verify you are at the incident site</p>
+            <div className="mb-8 p-6 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                            <Crosshair className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">GPS Verification</h4>
+                            <p className="text-xs text-slate-500">Enable high-accuracy location to continue</p>
+                        </div>
                     </div>
-                    <div className="flex gap-3">
+                    
+                    <div className="flex gap-3 w-full lg:w-auto">
                         <button
                             onClick={navigateToIncident}
-                            className="flex items-center px-4 py-2 bg-white text-blue-600 border border-blue-600 rounded-md hover:bg-blue-50 transition-colors"
-                            title="Open Google Maps for navigation"
+                            className="flex-1 lg:flex-none flex items-center justify-center px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all font-bold text-sm"
                         >
-                            <Navigation className="w-4 h-4 mr-2" />
-                            Navigate to Site
+                            <Navigation className="w-4 h-4 mr-2 text-blue-600" />
+                            Open Navigation
                         </button>
-                        <button onClick={getCurrentLocation} disabled={isGettingLocation} className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50">
-                            {isGettingLocation ? 'Getting Location...' : <><Crosshair className="w-4 h-4 mr-2" /> Get Current Location</>}
+                        <button 
+                            onClick={getCurrentLocation} 
+                            disabled={isGettingLocation} 
+                            className="flex-1 lg:flex-none flex items-center justify-center px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 transition-all font-black text-sm shadow-lg shadow-blue-500/20"
+                        >
+                            {isGettingLocation ? 'Acquiring...' : 'Get GPS Location'}
                         </button>
                     </div>
                 </div>
 
                 {locationMatchStatus && (
-                    <div className={`mt-3 p-3 rounded-md flex items-center ${locationMatchStatus === 'match' ? 'bg-green-100 border border-green-300 text-green-800' :
-                        locationMatchStatus === 'near' ? 'bg-yellow-100 border border-yellow-300 text-yellow-800' :
-                            'bg-orange-100 border border-orange-300 text-orange-800'
-                        }`}>
-                        {locationMatchStatus === 'match' ? <CheckCircle className="w-5 h-5 mr-2" /> : <AlertCircle className="w-5 h-5 mr-2" />}
-                        <span className="text-sm font-medium">
-                            {locationMatchStatus === 'match' ? 'Location verified! You are at the incident location.' :
-                                locationMatchStatus === 'near' ? 'You are near the incident location.' :
-                                    'You are far from the incident location.'}
-                        </span>
+                    <div className={`mt-6 p-4 rounded-xl flex items-center ${
+                        locationMatchStatus === 'match' ? 'bg-green-50 border border-green-200 text-green-700' :
+                        locationMatchStatus === 'near' ? 'bg-yellow-50 border border-yellow-200 text-yellow-700' :
+                        'bg-red-50 border border-red-200 text-red-700'
+                    }`}>
+                        <div className="mr-3">
+                            {locationMatchStatus === 'match' ? <CheckCircle className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
+                        </div>
+                        <div>
+                            <p className="text-sm font-black uppercase tracking-tight">
+                                {locationMatchStatus === 'match' ? 'Location Verified' : 'Location Mismatch'}
+                            </p>
+                            <p className="text-xs opacity-90">
+                                {locationMatchStatus === 'match' ? 'Perfect. You are at the designated incident site.' :
+                                 locationMatchStatus === 'near' ? 'You are close, but need to be within 500m of the pin.' :
+                                 'You are currently too far from the reported incident area.'}
+                            </p>
+                        </div>
                     </div>
                 )}
             </div>
 
-            <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Select District</label>
-                        <select value={selectedDistrict} onChange={(e) => handleDistrictChange(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md">
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-1">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Current District</label>
+                        <select value={selectedDistrict} onChange={(e) => handleDistrictChange(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-slate-700">
                             <option value="">-- Select District --</option>
                             {DISTRICTS.map(district => <option key={district.name} value={district.name}>{district.name}</option>)}
                         </select>
                     </div>
-                    <div className="relative">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Search Place/Area</label>
-                        <input type="text" value={locationQuery} onChange={(e) => { setLocationQuery(e.target.value); setShowPlaceSuggestions(true); }} onFocus={() => setShowPlaceSuggestions(true)} disabled={!selectedDistrict} placeholder={selectedDistrict ? "Type to search..." : "Select district first"} className="w-full px-3 py-2 border border-gray-300 rounded-md disabled:bg-gray-100" />
+                    <div className="relative space-y-1">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Specific Area</label>
+                        <input type="text" value={locationQuery} onChange={(e) => { setLocationQuery(e.target.value); setShowPlaceSuggestions(true); }} onFocus={() => setShowPlaceSuggestions(true)} disabled={!selectedDistrict} placeholder={selectedDistrict ? "Type to search..." : "Select district first"} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-slate-700 disabled:opacity-50" />
                         {showPlaceSuggestions && selectedDistrict && filteredPlaces.length > 0 && (
-                            <div className="absolute z-[1000] w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-40 overflow-y-auto">
+                            <div className="absolute z-[1000] w-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-56 overflow-y-auto p-2">
                                 {filteredPlaces.map((place, index) => (
-                                    <button key={index} type="button" onClick={() => handlePlaceSelect(place)} className="w-full text-left px-3 py-2 hover:bg-blue-50 text-sm">{place}</button>
+                                    <button key={index} type="button" onClick={() => handlePlaceSelect(place)} className="w-full text-left px-4 py-2.5 hover:bg-blue-50 rounded-xl transition-colors text-sm font-medium text-slate-700">{place}</button>
                                 ))}
                             </div>
                         )}
@@ -460,13 +514,13 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                 </div>
 
                 {selectedDistrict && (
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Pin your visited location on map</label>
-                        <div className="h-80 rounded-lg overflow-hidden border border-gray-300">
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 text-center block w-full">Pin Detailed Location on Map</label>
+                        <div className="h-96 rounded-3xl overflow-hidden border border-slate-200 shadow-inner group">
                             <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }} onClick={handleMapClick}>
                                 <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                                 <Marker position={markerPosition}>
-                                    <Popup>Visited Location<br />Lat: {markerPosition[0].toFixed(6)}<br />Lng: {markerPosition[1].toFixed(6)}</Popup>
+                                    <Popup>Marked Site Location</Popup>
                                 </Marker>
                                 <MapUpdater center={mapCenter} />
                             </MapContainer>
@@ -475,8 +529,12 @@ const VisitPlaceStep = ({ incident, onVisitComplete, availableAuthorities }) => 
                 )}
 
                 <div className="flex justify-end pt-4">
-                    <button onClick={handleSubmitVisit} disabled={isSubmitting || !selectedDistrict || !authorityLocation || locationMatchStatus !== 'match'} className="flex items-center px-6 py-3 bg-green-600 text-white rounded-md font-medium hover:bg-green-700 disabled:opacity-50">
-                        {isSubmitting ? 'Marking...' : <><CheckCircle className="w-5 h-5 mr-2" /> {locationMatchStatus !== 'match' ? 'Verify Location First' : 'Confirm Visit & Proceed'}</>}
+                    <button 
+                        onClick={handleSubmitVisit} 
+                        disabled={isSubmitting || !selectedDistrict || !authorityLocation || locationMatchStatus !== 'match'} 
+                        className="w-full md:w-auto flex items-center justify-center px-10 py-4 bg-green-600 text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-green-700 disabled:opacity-50 transition-all shadow-lg shadow-green-500/20"
+                    >
+                        {isSubmitting ? 'Processing...' : <><CheckCircle className="w-5 h-5 mr-3" /> Confirm & Proceed to Report</>}
                     </button>
                 </div>
             </div>
@@ -604,58 +662,97 @@ const ReportSubmissionStep = ({ incident, onReportSubmitted, user }) => {
     const canPreview = summary.trim() && actionsTaken.trim() && outcome.trim();
 
     return (
-        <div className="bg-white rounded-lg shadow-sm p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                <FileText className="w-5 h-5 mr-2 text-blue-600" />
-                Stage 2: Submit Incident Report
-            </h3>
-            <p className="text-gray-600 mb-4">
-                Submit your findings. After submission, you can preview the final report before marking it resolved.
-            </p>
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
+            <div className="flex items-center gap-4 mb-8">
+                <div className="w-12 h-12 bg-blue-100 rounded-2xl flex items-center justify-center">
+                    <FileText className="w-6 h-6 text-blue-600" />
+                </div>
+                <div>
+                    <h3 className="text-xl font-black text-slate-900 leading-none mb-2">
+                        Stage 2: Investigation Report
+                    </h3>
+                    <p className="text-slate-500 text-sm">
+                        Submit a detailed professional account of your findings and the actions taken.
+                    </p>
+                </div>
+            </div>
 
             {!showPreview ? (
-                <div className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Report Summary <span className="text-red-500">*</span></label>
-                        <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="Brief summary of your findings..." />
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 gap-6">
+                        <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Report Summary</label>
+                            <textarea 
+                                value={summary} 
+                                onChange={(e) => setSummary(e.target.value)} 
+                                rows={4} 
+                                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-medium text-slate-700" 
+                                placeholder="Executive summary of the situation..." 
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Actions Taken</label>
+                                <textarea 
+                                    value={actionsTaken} 
+                                    onChange={(e) => setActionsTaken(e.target.value)} 
+                                    rows={4} 
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-medium text-slate-700" 
+                                    placeholder="Steps taken to resolve the issue..." 
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Final Outcome</label>
+                                <textarea 
+                                    value={outcome} 
+                                    onChange={(e) => setOutcome(e.target.value)} 
+                                    rows={4} 
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-medium text-slate-700" 
+                                    placeholder="Result of the investigation..." 
+                                />
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Actions Taken <span className="text-red-500">*</span></label>
-                        <textarea value={actionsTaken} onChange={(e) => setActionsTaken(e.target.value)} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="Describe actions taken..." />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Outcome <span className="text-red-500">*</span></label>
-                        <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="Describe the final outcome..." />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Supporting Document (Optional)</label>
+
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Supporting Evidence</label>
                         {!reportDocument ? (
-                            <div onClick={() => fileInputRef.current?.click()} className="mt-1 flex justify-center px-6 pt-8 pb-8 border-2 border-dashed border-gray-300 rounded-md cursor-pointer hover:border-blue-400 hover:bg-blue-50">
-                                <div className="space-y-2 text-center">
-                                    <Upload className="mx-auto h-12 w-12 text-gray-400" />
-                                    <span className="font-medium text-blue-600">Upload a file</span>
-                                    <p className="text-xs text-gray-500">PDF, JPG, PNG up to 10MB</p>
+                            <div 
+                                onClick={() => fileInputRef.current?.click()} 
+                                className="group relative flex flex-col items-center justify-center py-10 border-2 border-dashed border-slate-200 rounded-3xl cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition-all"
+                            >
+                                <div className="w-14 h-14 bg-slate-100 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-blue-100 transition-colors">
+                                    <Upload className="w-6 h-6 text-slate-400 group-hover:text-blue-600" />
                                 </div>
+                                <p className="font-bold text-slate-900">Upload Attachments</p>
+                                <p className="text-xs text-slate-500 mt-1">PDF, High-Res Images up to 10MB</p>
                                 <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.jpg,.jpeg,.png" />
                             </div>
                         ) : (
-                            <div className="mt-1 p-4 border border-gray-200 rounded-md bg-gray-50">
-                                <div className="flex items-start justify-between">
-                                    <div className="flex items-center">
-                                        {documentPreview ? <img src={documentPreview} alt="Preview" className="w-16 h-16 object-cover rounded border mr-3" /> : <div className="w-16 h-16 bg-blue-100 rounded border flex items-center justify-center mr-3"><FileText className="w-8 h-8 text-blue-600" /></div>}
-                                        <div>
-                                            <p className="font-medium text-gray-900">{reportDocument.name}</p>
-                                            <p className="text-sm text-gray-500">{(reportDocument.size / 1024 / 1024).toFixed(2)} MB</p>
-                                        </div>
+                            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between">
+                                <div className="flex items-center">
+                                    <div className="w-12 h-12 bg-white rounded-xl border border-slate-200 flex items-center justify-center mr-4">
+                                        {documentPreview ? <img src={documentPreview} alt="Preview" className="w-full h-full object-cover rounded-xl" /> : <FileText className="w-6 h-6 text-blue-600" />}
                                     </div>
-                                    <button type="button" onClick={handleRemoveFile} className="text-gray-400 hover:text-red-500"><X className="w-5 h-5" /></button>
+                                    <div>
+                                        <p className="text-sm font-black text-slate-900">{reportDocument.name}</p>
+                                        <p className="text-xs text-slate-400 font-bold uppercase tracking-tight">{(reportDocument.size / 1024 / 1024).toFixed(2)} MB</p>
+                                    </div>
                                 </div>
+                                <button type="button" onClick={handleRemoveFile} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all">
+                                    <X className="w-5 h-5" />
+                                </button>
                             </div>
                         )}
                     </div>
+
                     <div className="flex justify-end pt-4">
-                        <button onClick={() => canPreview ? setShowPreview(true) : toast.error('Please fill in all required fields')} disabled={!canPreview} className="flex items-center px-6 py-3 bg-blue-600 text-white rounded-md font-medium hover:bg-blue-700 disabled:opacity-50">
-                            <Eye className="w-5 h-5 mr-2" /> Preview Report
+                        <button 
+                            onClick={() => canPreview ? setShowPreview(true) : toast.error('Please fill in all required fields')} 
+                            disabled={!canPreview} 
+                            className="w-full md:w-auto flex items-center justify-center px-10 py-4 bg-blue-600 text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-blue-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/20"
+                        >
+                            <Eye className="w-5 h-5 mr-3" /> Preview Document
                         </button>
                     </div>
                 </div>
@@ -999,12 +1096,12 @@ const IncidentWorkflow = () => {
 
     const isCalledAuthority = useCallback(() => {
         if (!incident || !user) return false;
-        return incident.calledAuthorities?.some(ca => ca.authority?._id === user._id && ca.status === 'accepted');
+        return incident.calledAuthorities?.some(ca => (ca.authority?._id || ca.authority) === (user._id || user.id) && ca.status === 'accepted');
     }, [incident, user]);
 
     const hasSubmittedAssistanceReport = useCallback(() => {
         if (!incident || !user) return false;
-        return incident.assistanceReports?.some(ar => ar.authority?._id === user._id);
+        return incident.assistanceReports?.some(ar => (ar.authority?._id || ar.authority) === (user._id || user.id));
     }, [incident, user]);
 
     if (loading) {
@@ -1057,34 +1154,97 @@ const IncidentWorkflow = () => {
                 <ArrowLeft className="w-5 h-5 mr-2" /> Back to Dashboard
             </button>
 
-            <div className="bg-white rounded-lg shadow-sm p-6">
-                <div className="flex justify-between items-start">
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900 mb-2">{incident.type}</h1>
-                        <p className="text-gray-600 line-clamp-2">{incident.description}</p>
+            <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                            <h1 className="text-3xl font-black text-slate-900 tracking-tight">{incident.type}</h1>
+                            <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm border ${
+                                incident.status === 'Resolved' ? 'bg-green-50 text-green-700 border-green-100' :
+                                incident.status === 'Report Submitted' ? 'bg-purple-50 text-purple-700 border-purple-100' :
+                                incident.status === 'Visit Place' ? 'bg-blue-50 text-blue-700 border-blue-100' :
+                                'bg-yellow-50 text-yellow-700 border-yellow-100'
+                            }`}>
+                                {incident.status}
+                            </span>
+                        </div>
+                        <p className="text-slate-500 text-sm leading-relaxed max-w-2xl">{incident.description}</p>
                     </div>
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${incident.status === 'Resolved' ? 'bg-green-100 text-green-800' :
-                        incident.status === 'Report Submitted' ? 'bg-purple-100 text-purple-800' :
-                            incident.status === 'Visit Place' ? 'bg-blue-100 text-blue-800' :
-                                'bg-yellow-100 text-yellow-800'
-                        }`}>
-                        {incident.status}
-                    </span>
-                </div>
-                <div className="mt-4 flex items-center text-sm text-gray-500 space-x-6">
-                    <span className="flex items-center"><MapPin className="w-4 h-4 mr-1" /> {incident.place || incident.district || 'Unknown'}</span>
-                    <span className="flex items-center"><Clock className="w-4 h-4 mr-1" /> {new Date(incident.createdAt).toLocaleDateString()}</span>
-                    <span className="flex items-center">
-                        <UserCircle className="w-4 h-4 mr-1" />
-                        {incident.reporter?.name}
-                        {incident.reporter?.isVerified && (
-                            <ShieldCheck className="w-4 h-4 ml-1 text-green-600" title="Verified Citizen" />
-                        )}
-                    </span>
+                    
+                    <div className="flex flex-wrap items-center gap-6 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 w-full md:w-auto">
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Reported</span>
+                            <span className="text-sm font-bold text-slate-700">{new Date(incident.createdAt).toLocaleDateString()}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Location</span>
+                            <span className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{incident.place || incident.district}</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Reporter</span>
+                            <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold text-slate-700">{incident.reporter?.name}</span>
+                                {incident.reporter?.isVerified && <ShieldCheck className="w-3.5 h-3.5 text-green-600" />}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {['In Progress', 'Visit Place', 'Report Submitted', 'Resolved'].includes(incident.status) && (
+            {/* Incident Location Map - Visible to all involved authorities */}
+            {/* Incident Location Map - Visible to all involved authorities */}
+            <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-6">
+                    <div>
+                        <h3 className="text-xl font-black text-slate-900 flex items-center">
+                            <MapPin className="w-6 h-6 mr-3 text-red-600" />
+                            Incident Site Map
+                        </h3>
+                        <p className="text-slate-500 text-sm">Review the exact location and navigate to the reported area.</p>
+                    </div>
+                    {incident.location && (
+                        <button
+                            onClick={() => {
+                                const url = `https://www.google.com/maps/dir/?api=1&destination=${incident.location.lat},${incident.location.lng}`;
+                                window.open(url, '_blank');
+                            }}
+                            className="w-full md:w-auto flex items-center justify-center px-6 py-3 bg-white text-blue-600 border border-blue-200 rounded-2xl hover:bg-blue-50 transition-all text-sm font-black shadow-sm"
+                        >
+                            <Navigation className="w-4 h-4 mr-2" />
+                            Route via Google Maps
+                        </button>
+                    )}
+                </div>
+                <div className="h-80 rounded-3xl overflow-hidden border border-slate-100 shadow-inner">
+                    {incident.location && incident.location.lat && incident.location.lng ? (
+                        <MapContainer 
+                            center={[incident.location.lat, incident.location.lng]} 
+                            zoom={15} 
+                            style={{ height: '100%', width: '100%' }}
+                        >
+                            <TileLayer 
+                                attribution='&copy; OpenStreetMap contributors' 
+                                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" 
+                            />
+                            <Marker position={[incident.location.lat, incident.location.lng]}>
+                                <Popup>
+                                    <div className="p-1">
+                                        <p className="font-bold text-slate-900">{incident.type}</p>
+                                        <p className="text-[10px] text-slate-500">{incident.place || incident.district}</p>
+                                    </div>
+                                </Popup>
+                            </Marker>
+                        </MapContainer>
+                    ) : (
+                        <div className="h-full flex flex-col items-center justify-center bg-slate-50 text-slate-400 gap-2">
+                            <AlertCircle className="w-8 h-8 opacity-20" />
+                            <p className="text-xs font-bold uppercase tracking-widest">Coordinates Missing</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {!isCalledAuthority() && ['In Progress', 'Visit Place', 'Report Submitted', 'Resolved'].includes(incident.status) && (
                 <StatusProgressBar currentStatus={incident.status} />
             )}
 

@@ -9,12 +9,12 @@ const incidentSchema = new mongoose.Schema({
     type: {
         type: String,
         required: [true, 'Please add an incident type'],
-        enum: ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food', 'Other']
+        enum: ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food']
     },
     targetDepartment: {
         type: String,
-        enum: ['Police', 'Fire Station', 'Medical', 'Food', 'Social Worker', 'General'],
-        default: 'General'
+        enum: ['Police', 'Fire Station', 'Medical', 'Food', 'Social Worker'],
+        default: 'Police'
     },
     description: {
         type: String,

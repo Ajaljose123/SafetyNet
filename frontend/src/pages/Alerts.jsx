@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -7,8 +8,10 @@ import { toast } from 'react-toastify';
 
 const Alerts = () => {
     const { user } = useAuth();
+    const location = useLocation();
     const [alerts, setAlerts] = useState([]);
     const [resolvedAlerts, setResolvedAlerts] = useState([]);
+    const [highlightedAlertId, setHighlightedAlertId] = useState(null);
 
     const [countdowns, setCountdowns] = useState({});
     const [acceptedIncidents, setAcceptedIncidents] = useState({});
@@ -97,8 +100,11 @@ const Alerts = () => {
             await fetchAlerts();
         };
         load();
+        
+        const params = new URLSearchParams(location.search);
+        setHighlightedAlertId(params.get('alertId'));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [location.search]);
 
     // Countdown timer effect
     useEffect(() => {
@@ -211,8 +217,9 @@ const Alerts = () => {
         return (
             <div
                 key={alert._id}
+                id={`alert-${alert._id}`}
                 className={`bg-white rounded-lg shadow-md hover:shadow-lg transition-all transform hover:-translate-y-1 cursor-pointer overflow-hidden border-2 
-                    ${alert.status === 'Active' ? 'border-red-300 hover:border-red-400' : 'border-green-200 opacity-90'}`}
+                    ${highlightedAlertId === alert._id ? 'ring-4 ring-indigo-500 border-indigo-500 scale-105 z-10 shadow-2xl' : (alert.status === 'Active' ? 'border-red-300 hover:border-red-400' : 'border-green-200 opacity-90')}`}
             >
                 <div className="p-6">
                     {/* Header with type and status */}

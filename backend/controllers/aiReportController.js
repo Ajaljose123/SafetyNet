@@ -199,7 +199,7 @@ const summarizeAnalytics = async (incidents, user, filters) => {
             solvedLocationMap.set(location, (solvedLocationMap.get(location) || 0) + 1);
         }
 
-        const department = incident.targetDepartment || 'General';
+        const department = incident.targetDepartment || 'Police';
         const departmentStats = departmentMap.get(department) || {
             department,
             total: 0,
@@ -257,7 +257,7 @@ const summarizeAnalytics = async (incidents, user, filters) => {
             const key = authority._id.toString();
             const stats = assignedCounts.get(key) || {
                 worker: authority.name || 'Unknown worker',
-                department: authority.department || incident.targetDepartment || 'General',
+                department: authority.department || incident.targetDepartment || 'Police',
                 assigned: 0,
                 solved: 0,
                 pending: 0,
@@ -329,6 +329,15 @@ const getAIReport = async (req, res) => {
         }
 
         const query = applyFilters(getBaseQueryForUser(req.user), filters);
+        
+        // Clean up any legacy incidents with 'Other' type or 'General' department
+        await Incident.deleteMany({ 
+            $or: [
+                { type: 'Other' },
+                { targetDepartment: 'General' }
+            ]
+        });
+
         let incidents = await Incident.find(query)
             .populate('assignedAuthority', 'name email department averageRating ratingCount')
             .lean();

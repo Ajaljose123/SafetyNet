@@ -32,14 +32,15 @@ import {
     Clock,
     Target,
     Lightbulb,
+    X,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const COLORS = ['#2563eb', '#16a34a', '#f97316', '#dc2626', '#7c3aed', '#0891b2', '#ca8a04'];
-const DEPARTMENTS = ['Police', 'Fire Station', 'Medical', 'Food', 'Social Worker', 'General'];
-const INCIDENT_TYPES = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food', 'Other'];
+const DEPARTMENTS = ['Police', 'Fire Station', 'Medical', 'Food', 'Social Worker'];
+const INCIDENT_TYPES = ['Theft', 'Assault', 'Accident', 'Fire', 'Medical', 'Food'];
 const STATUS_OPTIONS = [
     { value: '', label: 'All statuses' },
     { value: 'solved', label: 'Solved' },
@@ -126,6 +127,7 @@ const AIReports = () => {
         status: '',
         radiusKm: '25',
     });
+    const [showFilters, setShowFilters] = useState(false);
 
     const reportTitle = 'AI incident intelligence';
     const reportSubtitle = 'Incident frequency, danger zones, solved-case performance, predictions, and department analytics.';
@@ -236,63 +238,164 @@ const AIReports = () => {
                             <h1 className="mt-2 text-2xl font-semibold text-slate-900">{reportTitle}</h1>
                             <p className="mt-1 text-sm text-slate-500">{reportSubtitle}</p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={fetchReport}
-                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-                            disabled={loading}
-                        >
-                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                            Generate Report
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowFilters(true)}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                            >
+                                <Filter className="w-4 h-4" />
+                                Filter
+                            </button>
+                            <button
+                                type="button"
+                                onClick={fetchReport}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                                disabled={loading}
+                            >
+                                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                                Generate Report
+                            </button>
+                        </div>
                     </div>
 
-                    <div className="mt-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3">
-                        <label className="space-y-1">
-                            <span className="text-xs font-medium text-slate-500">Date from</span>
-                            <input name="dateFrom" type="date" value={filters.dateFrom} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                        </label>
-                        <label className="space-y-1">
-                            <span className="text-xs font-medium text-slate-500">Date to</span>
-                            <input name="dateTo" type="date" value={filters.dateTo} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                        </label>
-                        {user?.role !== 'authority' && (
-                            <label className="space-y-1">
-                                <span className="text-xs font-medium text-slate-500">Department</span>
-                                <select name="department" value={filters.department} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                    <option value="">All departments</option>
-                                    {DEPARTMENTS.map((department) => <option key={department} value={department}>{department}</option>)}
-                                </select>
-                            </label>
-                        )}
-                        <label className="space-y-1">
-                            <span className="text-xs font-medium text-slate-500">Incident type</span>
-                            <select name="incidentType" value={filters.incidentType} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                <option value="">All types</option>
-                                {INCIDENT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-                            </select>
-                        </label>
-                        <label className="space-y-1">
-                            <span className="text-xs font-medium text-slate-500">Status</span>
-                            <select name="status" value={filters.status} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                {STATUS_OPTIONS.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-                            </select>
-                        </label>
-                        <label className="space-y-1">
-                            <span className="text-xs font-medium text-slate-500">Radius km</span>
-                            <input name="radiusKm" type="number" min="1" max="100" value={filters.radiusKm} onChange={handleFilterChange} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                        </label>
-                    </div>
+                    {/* Filter Modal */}
+                    {showFilters && (
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+                                <div className="flex items-center justify-between border-b border-slate-100 p-4 bg-slate-50/50">
+                                    <div className="flex items-center gap-2">
+                                        <div className="p-2 rounded-lg bg-blue-50 text-blue-700">
+                                            <Filter className="w-4 h-4" />
+                                        </div>
+                                        <div>
+                                            <h2 className="font-semibold text-slate-900">Filter Reports</h2>
+                                            <p className="text-xs text-slate-500">Refine the AI incident intelligence data</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={() => setShowFilters(false)}
+                                        className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                                    >
+                                        <X className="w-5 h-5" />
+                                    </button>
+                                </div>
 
-                    <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" onClick={fetchReport} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                            <Filter className="w-4 h-4" />
-                            Apply filters
-                        </button>
-                        <button type="button" onClick={clearFilters} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
-                            Reset
-                        </button>
-                    </div>
+                                <div className="p-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <label className="space-y-1.5">
+                                            <span className="text-sm font-medium text-slate-700">Date from</span>
+                                            <input
+                                                name="dateFrom"
+                                                type="date"
+                                                value={filters.dateFrom}
+                                                onChange={handleFilterChange}
+                                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                            />
+                                        </label>
+                                        <label className="space-y-1.5">
+                                            <span className="text-sm font-medium text-slate-700">Date to</span>
+                                            <input
+                                                name="dateTo"
+                                                type="date"
+                                                value={filters.dateTo}
+                                                onChange={handleFilterChange}
+                                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                            />
+                                        </label>
+                                        {user?.role !== 'authority' && (
+                                            <label className="space-y-1.5">
+                                                <span className="text-sm font-medium text-slate-700">Department</span>
+                                                <select
+                                                    name="department"
+                                                    value={filters.department}
+                                                    onChange={handleFilterChange}
+                                                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white"
+                                                >
+                                                    <option value="">All departments</option>
+                                                    {DEPARTMENTS.map((department) => (
+                                                        <option key={department} value={department}>{department}</option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                        )}
+                                        <label className="space-y-1.5">
+                                            <span className="text-sm font-medium text-slate-700">Incident type</span>
+                                            <select
+                                                name="incidentType"
+                                                value={filters.incidentType}
+                                                onChange={handleFilterChange}
+                                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white"
+                                            >
+                                                <option value="">All types</option>
+                                                {INCIDENT_TYPES.map((type) => (
+                                                    <option key={type} value={type}>{type}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <label className="space-y-1.5">
+                                            <span className="text-sm font-medium text-slate-700">Status</span>
+                                            <select
+                                                name="status"
+                                                value={filters.status}
+                                                onChange={handleFilterChange}
+                                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white"
+                                            >
+                                                {STATUS_OPTIONS.map((status) => (
+                                                    <option key={status.value} value={status.value}>{status.label}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <label className="space-y-1.5">
+                                            <span className="text-sm font-medium text-slate-700">Radius km</span>
+                                            <input
+                                                name="radiusKm"
+                                                type="number"
+                                                min="1"
+                                                max="100"
+                                                value={filters.radiusKm}
+                                                onChange={handleFilterChange}
+                                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                            />
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-slate-100 p-4 bg-slate-50/50 flex items-center justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            clearFilters();
+                                            fetchReport();
+                                            setShowFilters(false);
+                                        }}
+                                        className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 transition-colors"
+                                    >
+                                        Reset Filters
+                                    </button>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowFilters(false)}
+                                            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                fetchReport();
+                                                setShowFilters(false);
+                                            }}
+                                            className="px-6 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-md shadow-blue-500/20 transition-all"
+                                        >
+                                            Apply Filters
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">

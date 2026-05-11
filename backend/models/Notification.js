@@ -22,6 +22,10 @@ const notificationSchema = new mongoose.Schema({
     isRead: {
         type: Boolean,
         default: false
+    },
+    relatedId: {
+        type: mongoose.Schema.Types.ObjectId,
+        required: false
     }
 }, {
     timestamps: true

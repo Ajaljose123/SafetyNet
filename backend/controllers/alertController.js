@@ -58,14 +58,14 @@ const createIncidentFromAlert = async (alert, authorityId, department) => {
     // Map alert type to incident type
     const typeMapping = {
         'Active Shooter': 'Assault',
-        'Natural Disaster': 'Other',
-        'Severe Weather': 'Other',
-        'Immediate Threat': 'Other'
+        'Natural Disaster': 'Accident',
+        'Severe Weather': 'Accident',
+        'Immediate Threat': 'Assault'
     };
 
     const incident = await Incident.create({
         reporter: alert.sender,
-        type: typeMapping[alert.type] || 'Other',
+        type: typeMapping[alert.type] || 'Accident',
         targetDepartment: department,
         description: `[EMERGENCY ALERT] ${alert.type}: ${alert.description}`,
         location: alert.location,
@@ -107,7 +107,8 @@ const reassignExistingIncident = async (incident, currentAuthorityId) => {
                 recipient: admin._id,
                 title: 'Incident Reassignment Failed',
                 message: `Could not reassign incident "${incident.type}". No available ${incident.targetDepartment} authorities.`,
-                type: 'System Message'
+                type: 'System Message',
+                relatedId: incident._id
             })
         ));
         return null;
@@ -136,7 +137,8 @@ const reassignExistingIncident = async (incident, currentAuthorityId) => {
         recipient: newAuthority._id,
         title: 'Incident Reassigned - URGENT',
         message: `An incident has been reassigned to you due to emergency priority: "${incident.type}" - ${incident.description}. Please respond immediately.`,
-        type: 'Incident Update'
+        type: 'Incident Update',
+        relatedId: incident._id
     });
 
     return newAuthority;
@@ -162,7 +164,8 @@ const reassignAuthority = async (alert, department, currentAuthorityId) => {
                     recipient: admin._id,
                     title: 'Emergency Alert - No Available Authority',
                     message: `No available ${department} authorities to respond to emergency alert: "${alert.type}". All assigned authorities failed to respond within 10 minutes.`,
-                    type: 'Emergency Alert'
+                    type: 'Emergency Alert',
+                    relatedId: alert._id
                 })
             );
             await Promise.all(adminNotifications);
@@ -207,7 +210,8 @@ const reassignAuthority = async (alert, department, currentAuthorityId) => {
         recipient: newAuthority._id,
         title: 'Emergency Alert Assigned - URGENT',
         message: `You have been assigned to an emergency alert: "${alert.type}" - ${alert.description}. Distance: ${newAuthority.distance.toFixed(2)} km. You have 10 minutes to accept.`,
-        type: 'Emergency Alert'
+        type: 'Emergency Alert',
+        relatedId: alert._id
     });
     
     return newAuthority;
@@ -322,7 +326,8 @@ const createAlert = async (req, res) => {
                     recipient: nearestPolice[0]._id,
                     title: 'Emergency Alert Assigned - URGENT',
                     message: `You have been assigned to an emergency alert: "${type}" - ${description}. Distance: ${nearestPolice[0].distance.toFixed(2)} km. You have 10 minutes to accept.`,
-                    type: 'Emergency Alert'
+                    type: 'Emergency Alert',
+                    relatedId: alert._id
                 })
             );
         }
@@ -333,7 +338,8 @@ const createAlert = async (req, res) => {
                     recipient: nearestSocialWorkers[0]._id,
                     title: 'Emergency Alert Assigned - URGENT',
                     message: `You have been assigned to an emergency alert: "${type}" - ${description}. Distance: ${nearestSocialWorkers[0].distance.toFixed(2)} km. You have 10 minutes to accept.`,
-                    type: 'Emergency Alert'
+                    type: 'Emergency Alert',
+                    relatedId: alert._id
                 })
             );
         }
@@ -401,7 +407,8 @@ const acceptAlert = async (req, res) => {
                     recipient: authorityId,
                     title: 'Current Work Reassigned',
                     message: `Your current incident "${existingIncident.type}" has been reassigned to ${reassignedTo.name} due to emergency priority. Please proceed to the emergency alert location immediately.`,
-                    type: 'Incident Update'
+                    type: 'Incident Update',
+                    relatedId: existingIncident._id
                 });
             }
         }
@@ -419,7 +426,8 @@ const acceptAlert = async (req, res) => {
             recipient: alert.sender,
             title: 'Authority Responding to Emergency',
             message: `${req.user.name} (${department}) has accepted and is responding to your emergency alert: "${alert.type}"`,
-            type: 'Emergency Alert'
+            type: 'Emergency Alert',
+            relatedId: alert._id
         });
 
         // Notify authority about incident creation
@@ -427,7 +435,8 @@ const acceptAlert = async (req, res) => {
             recipient: authorityId,
             title: 'Emergency Incident Created',
             message: `An incident has been created from the emergency alert. ${incident.type} incident in ${incident.place || 'the reported area'}. Please follow the standard incident workflow with HIGH PRIORITY.`,
-            type: 'Incident Update'
+            type: 'Incident Update',
+            relatedId: incident._id
         });
 
         const populatedAlert = await Alert.findById(alert._id)
@@ -534,7 +543,8 @@ const revokeAlert = async (req, res) => {
                 recipient: assignment.authority,
                 title: 'Emergency Alert Revoked',
                 message: `The emergency alert "${alert.type}" has been revoked by the sender. Reason: ${reason}`,
-                type: 'Emergency Alert'
+                type: 'Emergency Alert',
+                relatedId: alert._id
             })
         );
 
@@ -547,7 +557,8 @@ const revokeAlert = async (req, res) => {
                 recipient: admin._id,
                 title: 'Emergency Alert Revoked',
                 message: `Citizen ${req.user.name} revoked emergency alert "${alert.type}". Reason: ${reason}`,
-                type: 'Emergency Alert'
+                type: 'Emergency Alert',
+                relatedId: alert._id
             })
         );
         await Promise.all(adminNotifications);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Shield, AlertTriangle, MessageSquare, MapPin, ClipboardList, CheckCircle } from 'lucide-react';
+import { Shield, AlertTriangle, MessageSquare, MapPin, ClipboardList, CheckCircle, Users, FileText, Bell } from 'lucide-react';
 import { motion } from 'framer-motion';
 import heroImage from '../assets/hero-bg.png';
 
@@ -71,28 +71,47 @@ const Home = () => {
             <section className="py-24 bg-white">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center mb-16">
-                        <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-4">How SafetyNet Protects You</h2>
+                        <h2 className="text-3xl md:text-5xl font-bold text-slate-900 mb-4">Available System Features</h2>
+                        <p className="text-gray-600 max-w-2xl mx-auto mb-8">SafetyNet provides a comprehensive suite of tools designed for rapid response and efficient public safety management.</p>
                         <div className="w-24 h-1.5 bg-blue-500 mx-auto rounded-full"></div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         <FeatureCard 
                             icon={<AlertTriangle className="h-8 w-8 text-white" />}
                             iconBg="bg-red-500"
                             title="Instant Incident Reporting"
-                            description="Citizens can report emergencies in seconds with GPS location, photos, and live descriptions."
+                            description="Citizens can report emergencies in seconds with GPS location, media uploads, and real-time status tracking."
+                        />
+                        <FeatureCard 
+                            icon={<Users className="h-8 w-8 text-white" />}
+                            iconBg="bg-blue-600"
+                            title="Authority Management"
+                            description="Role-based dashboards for Police, Fire, and Medical departments to manage and dispatch resources."
+                        />
+                        <FeatureCard 
+                            icon={<Shield className="h-8 w-8 text-white" />}
+                            iconBg="bg-indigo-600"
+                            title="Worker Assignment"
+                            description="Dispatch specific workers to incidents based on proximity and expertise for optimized response times."
+                        />
+                        <FeatureCard 
+                            icon={<FileText className="h-8 w-8 text-white" />}
+                            iconBg="bg-purple-600"
+                            title="AI-Powered Reports"
+                            description="Advanced AI analysis of incident patterns and frequency to help in predictive safety planning."
+                        />
+                        <FeatureCard 
+                            icon={<Bell className="h-8 w-8 text-white" />}
+                            iconBg="bg-orange-500"
+                            title="Real-time Notifications"
+                            description="Stay updated with instant push notifications about reported incidents and critical safety alerts."
                         />
                         <FeatureCard 
                             icon={<MapPin className="h-8 w-8 text-white" />}
-                            iconBg="bg-blue-500"
-                            title="Authority Tracking"
-                            description="Real-time dispatch and tracking system for emergency responders and police departments."
-                        />
-                        <FeatureCard 
-                            icon={<MessageSquare className="h-8 w-8 text-white" />}
-                            iconBg="bg-slate-800"
-                            title="Smart Alerts"
-                            description="Automatic notifications sent to citizens in high-risk zones during emergencies or disasters."
+                            iconBg="bg-teal-600"
+                            title="Nearby Help Locator"
+                            description="Quickly find and contact the nearest emergency services and authority stations based on your current location."
                         />
                     </div>
                 </div>

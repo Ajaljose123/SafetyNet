@@ -60,11 +60,25 @@ const UsersManagement = () => {
     const filteredUsers = users.filter(u => {
         const matchesRole = roleFilter ? u.role === roleFilter : true;
         const matchesDept = departmentFilter ? u.department === departmentFilter : true;
+        
+        // Define authority type filtering
+        let matchesAuthorityType = true;
+        if (roleFilter === 'authority') {
+            if (departmentFilter) {
+                // If a department is selected (from Departments page), show only main authorities
+                matchesAuthorityType = !u.assignedDepartment;
+            } else {
+                // If no department is selected (from Worker Management), show only sub-authority workers
+                matchesAuthorityType = !!u.assignedDepartment;
+            }
+        }
+
         const matchesSearch = u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             u.role?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             u.department?.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchesRole && matchesDept && matchesSearch;
+            
+        return matchesRole && matchesDept && matchesSearch && matchesAuthorityType;
     });
 
     return (
