@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, CheckCircle2, Shield, Users, MapPin, Phone, Clock, Check, AlertCircle, FileText, ArrowRight, Briefcase, UserCircle, AlertTriangle, Activity } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, Shield, Users, MapPin, Phone, Clock, Check, AlertCircle, FileText, ArrowRight, Briefcase, UserCircle, AlertTriangle, Activity, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const Alerts = () => {
@@ -177,6 +177,20 @@ const Alerts = () => {
             fetchAlerts();
         } catch {
             toast.error('Failed to update alert');
+        }
+    };
+
+    const deleteAlert = async (alertId) => {
+        if (!window.confirm('Are you sure you want to delete this alert and all related incidents? This action cannot be undone.')) {
+            return;
+        }
+
+        try {
+            await api.delete(`/alerts/${alertId}`);
+            toast.success('Alert deleted successfully');
+            fetchAlerts();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Failed to delete alert');
         }
     };
 
@@ -526,6 +540,17 @@ const Alerts = () => {
                                         </p>
                                     )}
                                 </div>
+                            )}
+
+                            {/* Admin Delete Alert */}
+                            {user.role === 'admin' && (
+                                <button
+                                    onClick={() => deleteAlert(alert._id)}
+                                    className="w-full mt-2 py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 font-bold bg-red-100 hover:bg-red-200 text-red-700 border border-red-300"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                    Delete Alert
+                                </button>
                             )}
                         </div>
                     )}

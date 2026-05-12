@@ -642,10 +642,70 @@ const revokeAlert = async (req, res) => {
     }
 };
 
+// @desc    Delete emergency alert (admin only)
+// @route   DELETE /api/alerts/:id
+// @access  Private/Admin
+const deleteAlert = async (req, res) => {
+    try {
+        const alert = await Alert.findById(req.params.id);
+
+        if (!alert) {
+            res.status(404);
+            throw new Error('Alert not found');
+        }
+
+        // Only admins can delete alerts
+        if (req.user.role !== 'admin') {
+            res.status(403);
+            throw new Error('Only admins can delete emergency alerts');
+        }
+
+        // Get alert details before deletion
+        const alertType = alert.type;
+        const alertSender = alert.sender;
+        const assignedAuthorities = alert.assignedAuthorities || [];
+
+        // Delete related incidents
+        await Incident.deleteMany({ emergencyAlertId: alert._id });
+
+        // Delete the alert
+        await Alert.findByIdAndDelete(req.params.id);
+
+        // Notify sender
+        await Notification.create({
+            recipient: alertSender,
+            title: 'Emergency Alert Deleted',
+            message: `Your emergency alert "${alertType}" has been deleted by an admin.`,
+            type: 'System Message',
+            relatedId: alert._id
+        });
+
+        // Notify all assigned authorities
+        const notificationPromises = assignedAuthorities.map(assignment => 
+            Notification.create({
+                recipient: assignment.authority,
+                title: 'Emergency Alert Deleted',
+                message: `The emergency alert "${alertType}" has been deleted by an admin.`,
+                type: 'System Message',
+                relatedId: alert._id
+            })
+        );
+
+        await Promise.all(notificationPromises);
+
+        res.status(200).json({
+            message: 'Emergency alert and related incidents deleted successfully'
+        });
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
 module.exports = {
     getAlerts,
     createAlert,
     acceptAlert,
     updateAlertStatus,
     revokeAlert,
+    deleteAlert,
 };

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getAlerts, createAlert, acceptAlert, updateAlertStatus } = require('../controllers/alertController');
+const { getAlerts, createAlert, acceptAlert, updateAlertStatus, deleteAlert } = require('../controllers/alertController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
 router.route('/')
@@ -12,5 +12,8 @@ router.route('/:id/accept')
 
 router.route('/:id/status')
     .put(protect, authorize('authority', 'admin'), updateAlertStatus);
+
+router.route('/:id')
+    .delete(protect, authorize('admin'), deleteAlert);
 
 module.exports = router;
